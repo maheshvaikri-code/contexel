@@ -6,6 +6,49 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Upgrade notes — from 0.1.17
+Read this first. With strict mode off, valid input keeps byte-identical output except for the changes
+below; each points to its full entry under Behavior changes.
+
+**All languages**
+- **Catch the new errors.** A wrong call (an unknown option value, a wrong-typed argument, an empty
+  `fields`, a bad `quarantine` regex) raises a typed `ConfigError`; wrong data raises `InputShapeError`. Both
+  derive from `ContexelError`. A handler for the old raw exception no longer sees it: Python `except
+  TypeError` and `except re.error`, TypeScript `instanceof TypeError` and `instanceof SyntaxError`, C#
+  `RegexParseException`. Catch `ContexelError` (Python also `ValueError`; C# `ArgumentException` still works).
+  (Behavior changes 4, 5)
+- **`allowlist`:** `True` no longer passes `allowed=[1]`; `allowed="github"` is one value, not its
+  characters. (1, 2)
+- **`quarantine`:** a nested value is scanned as its keys and leaves joined by spaces (a custom pattern
+  written against Python's `repr` punctuation stops matching); each pattern is compiled and matched on its
+  own, so a pattern list that relied on one pattern's flags applying to the next must be rewritten; a record
+  that already has the `into` key raises `input.field_conflict` (re-running a flag pipeline on its own output
+  now raises: pass a different `into`); an item that is not a mapping raises `input.not_mapping` in every
+  mode. (3)
+- **Stored audits and fingerprints.** A pipeline that binds a set, a nested pipeline or a tiktoken tokenizer
+  has a new fingerprint, so a fingerprint you stored for one no longer matches. `dropped_ids` now reports a
+  drop that an unrelated id-less record used to hide, so an audit recorded before may have under-reported.
+  (8, 9)
+- **Bound containers are copied** (Python and TypeScript): editing your own list, dict or set after building a
+  stage no longer changes it; build the stage again. (10)
+
+**Python:** `max_tokens` and `min_records` must be a real `int` (`1000.0` and `True` are rejected); `fields`,
+`key` and `query` must be a string or a list or tuple of strings; `strict=` must be a bool; `quarantine`
+also scans the `repr()` of an in-process object value; `tiktoken_tokenizer()` counts `"<|endoftext|>"` as
+text instead of raising. (4, 6, 11)
+
+**TypeScript:** `null` is no longer "use the default" for `fields`, `into`, `proximity`, `match`, `desc`,
+`suffix`, `minRecords`, `action` and `replacePatterns`: omit the option or pass `undefined`. (5)
+
+**C#:** recompile against the new assembly (`Shaped.Wrap` gained an optional `strict`, `Rescore` and
+`Quarantine` a trailing `normalize`); `Stages.Allowlist(r, "f", null)` is now ambiguous (cast the `null`); a
+`HashSet` or `SortedSet` passed as `fields`, `key`, `patterns` or `query` throws `ConfigException`; and
+`Rescore` scores change for text that holds a letter outside the Basic Multilingual Plane, U+0130 or a
+capital sigma at the end of a word, now equal to Python's and TypeScript's. (7, 12, Compatibility)
+
+**New, opt-in, nothing to do:** strict mode, `match="stem"`, `normalize="nfc"`, the payload stages
+`as_records`, `split` and `join`. The default `match="word"` scores are unchanged except as listed above.
+
 ### Added — typed errors and strict mode (ADR-003, all three languages)
 - `ContexelError` with `ConfigError` (a wrong *call*) and `InputShapeError`
   (wrong *data*), each carrying a stable `code` — `config.invalid_value`,
@@ -116,7 +159,7 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 - The shared vectors gain a `stem` case kind (255 word-to-stem pairs in 17
   groups, one per rule and edge: code-point lengths, ignorable characters, case,
   every undoubling letter) and rescore and quarantine cases for `match="stem"` and
-  `normalize` (174 cases in all), identical in all three languages. `stem` itself is not part of the
+  `normalize` (186 cases in all once Slice 8 landed), identical in all three languages. `stem` itself is not part of the
   public API: it is internal in TypeScript and C#, and in Python `contexel.stem`
   is the module.
 
