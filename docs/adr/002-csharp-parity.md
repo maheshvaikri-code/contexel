@@ -85,9 +85,10 @@ about letters outside the BMP and U+0130 in §7 are fixed, not recorded.
      predicate and the lower-casing equal Python 3.12's (Unicode 15.0), checked
      on a Windows machine with .NET 8. The remaining margin is the one the
      normalization bullet names: a character added to Unicode after the other
-     runtime's database. Pinned by eight shared cases (`rescore/..._astral_...`,
-     `..._capital_i_with_dot_above_...`, `..._capital_sigma_...`) and by the
-     differential fuzz, whose domain now includes all three.
+     runtime's database. Pinned by sixteen shared cases (`rescore/..._astral_...`,
+     `..._capital_i_with_dot_above_...`, `..._capital_sigma_...`,
+     `..._include_number_and_modifier_letters`, `..._substring_window_...`) and
+     by the differential fuzz, whose domain now includes all three.
 8. **Release**: NuGet publish rides the existing tag-gated pipeline as a
    `nuget-publish` job (needs `NUGET_API_KEY` repo secret — §5 human
    setup), gated on the 3-OS suites like npm, dry-run on dispatch,

@@ -734,6 +734,65 @@ def _raw_cases() -> List[dict]:
     add("rescore/capital_sigma_after_a_digit_is_not_final", "rescore",
         {"query": "1" + small_sigma},
         [{"snippet": "1" + sigma}, {"snippet": "1" + final_sigma}, {"snippet": "other"}])
+
+    # ---- Slice 8 fix wave: positions, word categories and Final_Sigma contexts no other case pins ----
+    # Substring positions are code points. "cd" starts 79, 80 and 81 code points after "ab", and the
+    # astral letters between them are two UTF-16 units each (157, 159 and 161 units after "ab"): only
+    # the first two earn the proximity bonus. A port that measures in UTF-16 units gives none of them it
+    add("rescore/substring_window_counts_code_points", "rescore",
+        {"query": "ab cd", "match": "substring"},
+        [{"snippet": "ab" + ASTRAL_LETTER * (gap - 2) + "cd", "gap": gap} for gap in (79, 80, 81)]
+        + [{"snippet": "other"}])
+    # A word character is a letter or a number of any category, as Python's [^\W_] reads it:
+    # U+2160 (Nl, lower-cased to U+2170, also Nl), U+00B2 and U+00BD (No), U+02B0 (Lm) and U+01C5
+    # (Lt, lower-cased to U+01C6, Ll) each keep the ASCII letters beside them in ONE word, so only
+    # the last record holds the word "ab"; a port that splits at one of them finds "ab" there too
+    roman_one, sup_two, one_half, mod_h, titlecase_dz = (
+        chr(0x2160), chr(0xB2), chr(0xBD), chr(0x2B0), chr(0x1C5))
+    add("rescore/word_characters_include_number_and_modifier_letters", "rescore",
+        {"query": "ab"},
+        [{"snippet": "x ab" + roman_one + " y"}, {"snippet": "x ab" + sup_two + " y"},
+         {"snippet": "x ab" + one_half + "cd y"}, {"snippet": "x " + mod_h + "ab y"},
+         {"snippet": "x ab" + titlecase_dz + "cd y"}, {"snippet": "x ab y"}, {"snippet": "other"}])
+    # ... and in stem mode the whole word is stemmed: "parsing" + U+2160 has no suffix to strip
+    add("rescore/stem_words_include_number_and_modifier_letters", "rescore",
+        {"query": "parse", "match": "stem"},
+        [{"snippet": "we parsing" + roman_one + " it"}, {"snippet": "we parsed" + sup_two + " it"},
+         {"snippet": "we parses" + one_half + " it"}, {"snippet": "we " + mod_h + "parsing it"},
+         {"snippet": "we parsing" + titlecase_dz + " it"}, {"snippet": "we parsing it"},
+         {"snippet": "other"}])
+    # Final_Sigma skips case-ignorable characters on both sides. A format character (U+00AD, Cf):
+    # before the sigma it is skipped, so the sigma after alpha + U+00AD is final; after the sigma it is
+    # skipped, so alpha + sigma + U+00AD + alpha is not final. U+00AD is not a word character
+    small_alpha = chr(0x3B1)
+    add("rescore/capital_sigma_skips_a_format_character", "rescore",
+        {"query": [final_sigma, small_alpha + small_sigma]},
+        [{"snippet": alpha + SOFT_HYPHEN + sigma}, {"snippet": alpha + sigma + SOFT_HYPHEN + alpha},
+         {"snippet": "other"}])
+    # a combining mark (U+0301, Mn) is skipped the same way on either side (and is not a word character)
+    add("rescore/capital_sigma_skips_a_combining_mark", "rescore",
+        {"query": [final_sigma, small_alpha + small_sigma]},
+        [{"snippet": alpha + acute + sigma}, {"snippet": alpha + sigma + acute + alpha},
+         {"snippet": "other"}])
+    # a modifier letter (U+02B0, Lm) is case-ignorable, so it is skipped too; it IS a word character,
+    # so each record is one word: alpha + U+02B0 + final sigma, and alpha + small sigma + U+02B0 + alpha
+    add("rescore/capital_sigma_skips_a_modifier_letter", "rescore",
+        {"query": [small_alpha + mod_h + final_sigma, small_alpha + small_sigma + mod_h + small_alpha]},
+        [{"snippet": alpha + mod_h + sigma}, {"snippet": alpha + sigma + mod_h + alpha},
+         {"snippet": "other"}])
+    # U+00AA and U+00BA (Lo) are cased letters (Other_Lowercase): a capital sigma after them is final
+    ordinal_a, ordinal_o = chr(0xAA), chr(0xBA)
+    add("rescore/capital_sigma_after_an_ordinal_indicator_is_final", "rescore",
+        {"query": [ordinal_a + final_sigma, ordinal_o + final_sigma]},
+        [{"snippet": ordinal_a + sigma}, {"snippet": ordinal_o + sigma}, {"snippet": "other"}])
+    # cased symbols and numbers (Other_Uppercase): U+24B6 CIRCLED LATIN CAPITAL LETTER A (So, has a
+    # lower-case mapping), U+1F130 SQUARED LATIN CAPITAL LETTER A (So, none) and U+2160 (Nl): a capital
+    # sigma after each is final. U+24B6 and U+1F130 are not word characters; U+2170 + sigma is one word
+    circled_a, squared_a = chr(0x24B6), chr(0x1F130)
+    add("rescore/capital_sigma_after_a_cased_symbol_or_number_is_final", "rescore",
+        {"query": [final_sigma, chr(0x2170) + final_sigma]},
+        [{"snippet": circled_a + sigma}, {"snippet": squared_a + sigma}, {"snippet": roman_one + sigma},
+         {"snippet": "other"}])
     return cases
 
 

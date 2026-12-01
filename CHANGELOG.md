@@ -160,7 +160,7 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
 - The shared vectors gain a `stem` case kind (255 word-to-stem pairs in 17
   groups, one per rule and edge: code-point lengths, ignorable characters, case,
   every undoubling letter) and rescore and quarantine cases for `match="stem"` and
-  `normalize` (186 cases in all), identical in all three languages. `stem` itself is not part of the
+  `normalize` (194 cases in all), identical in all three languages. `stem` itself is not part of the
   public API: it is internal in TypeScript and C#, and in Python `contexel.stem`
   is the module.
 
