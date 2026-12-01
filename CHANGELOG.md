@@ -197,7 +197,9 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
   (`ts/test/fuzz.test.ts`) and C# (`FuzzTests.cs`) suites replay it through the runners that replay the shared
   vectors. CI and the release workflow generate it and set `CONTEXEL_FUZZ_CASES`; locally the replay does nothing
   unless that variable names the corpus (TypeScript reports a skip; in C# the three tests return at once and show
-  as passed, because xunit 2.9.2 has no dynamic skip), and under CI an unset variable fails. The corpus is the same on every
+  as passed, because xunit 2.9.2 has no dynamic skip), and under CI an unset variable fails (the decision is
+  a pure function, `decideCorpus` and `DecideCorpus`, tested with synthetic environments, so weakening it
+  fails a test). The corpus is the same on every
   Python and operating system, is never committed, and a divergence is reproduced with
   `python parity/generate_fuzz.py --seed S --show INDEX`.
 - The fuzz found one gap, in the C# test adapter (it did not pass `truncate_field`'s `suffix`), fixed with three

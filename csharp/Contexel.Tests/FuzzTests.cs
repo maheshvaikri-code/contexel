@@ -14,7 +14,8 @@ using Rec = Dictionary<string, object?>;
 /// Python canon. <c>CONTEXEL_FUZZ_CASES</c> is the corpus path (relative to the
 /// repository root, or absolute). Unset, the replay returns at once locally; in CI
 /// (<c>CI</c> set) an unset variable fails, so the job cannot go green by testing
-/// nothing.
+/// nothing. That decision is <see cref="DecideCorpus"/>, a pure function of the two
+/// variables, tested with synthetic values (a weakened guard fails a test).
 /// </summary>
 public class FuzzTests
 {
@@ -28,19 +29,28 @@ public class FuzzTests
         return dir ?? throw new FileNotFoundException("repository root not found above the test directory");
     }
 
+    public enum CorpusAction { Skip, Fail, Replay }
+
+    internal const string NotSet =
+        "CONTEXEL_FUZZ_CASES is not set: generate the corpus and point the variable at it " +
+        "(python parity/generate_fuzz.py --out parity/fuzz-corpus.json, then set " +
+        "CONTEXEL_FUZZ_CASES=parity/fuzz-corpus.json)";
+
+    /// <summary>What the replay does: an unset or empty <c>CONTEXEL_FUZZ_CASES</c>
+    /// fails under CI (any non-empty <c>CI</c>) and skips elsewhere.</summary>
+    internal static CorpusAction DecideCorpus(string? configured, string? ci) =>
+        !string.IsNullOrEmpty(configured) ? CorpusAction.Replay
+        : !string.IsNullOrEmpty(ci) ? CorpusAction.Fail
+        : CorpusAction.Skip;
+
     /// <summary>The corpus, or null when the variable is unset and this is not CI.</summary>
     private static Rec? Corpus()
     {
         var configured = Environment.GetEnvironmentVariable("CONTEXEL_FUZZ_CASES");
-        if (string.IsNullOrEmpty(configured))
-        {
-            Assert.False(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")),
-                "CONTEXEL_FUZZ_CASES is not set: generate the corpus and point the variable at it " +
-                "(python parity/generate_fuzz.py --out parity/fuzz-corpus.json, then set " +
-                "CONTEXEL_FUZZ_CASES=parity/fuzz-corpus.json)");
-            return null;
-        }
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.GetFullPath(configured, RepoRoot())));
+        var action = DecideCorpus(configured, Environment.GetEnvironmentVariable("CI"));
+        Assert.False(action == CorpusAction.Fail, NotSet);
+        if (action == CorpusAction.Skip) return null;
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.GetFullPath(configured!, RepoRoot())));
         return AsRec(Convert(doc.RootElement));
     }
 
@@ -58,6 +68,20 @@ public class FuzzTests
             };
         return copy;
     }
+
+    [Theory]
+    [InlineData(null, null, CorpusAction.Skip)]
+    [InlineData("", null, CorpusAction.Skip)]
+    [InlineData(null, "", CorpusAction.Skip)]
+    [InlineData("", "", CorpusAction.Skip)]
+    [InlineData(null, "true", CorpusAction.Fail)]
+    [InlineData("", "true", CorpusAction.Fail)]
+    [InlineData(null, "1", CorpusAction.Fail)]
+    [InlineData(null, "false", CorpusAction.Fail)]   // any non-empty CI is CI
+    [InlineData("parity/fuzz-corpus.json", "true", CorpusAction.Replay)]
+    [InlineData("parity/fuzz-corpus.json", null, CorpusAction.Replay)]
+    public void TheCorpusGuardFailsClosedInCi(string? configured, string? ci, CorpusAction expected) =>
+        Assert.Equal(expected, DecideCorpus(configured, ci));
 
     [Fact]
     public void FuzzCorpusIsPresentAndComplete()

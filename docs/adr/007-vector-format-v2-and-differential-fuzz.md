@@ -38,7 +38,9 @@ committed) in the `cases` format of `vectors.json`; the Python canon computes ev
 TypeScript (`ts/test/fuzz.test.ts`) and C# (`FuzzTests.cs`) suites replay it through the runners that replay
 the shared vectors. `CONTEXEL_FUZZ_CASES` names the corpus file; unset, the replay does nothing locally (in
 TypeScript the test is reported as skipped; in C# the three tests return at once and show as passed, because
-xunit 2.9.2 has no dynamic skip) and **fails when `CI` is set**, so a job cannot go green by testing nothing. CI and the release workflow
+xunit 2.9.2 has no dynamic skip) and **fails when `CI` is set**, so a job cannot go green by testing nothing
+(the decision is a pure function in each suite, `decideCorpus` and `DecideCorpus`, with unit tests over synthetic
+values, so a weakened guard fails a test; before Slice 8 no test would have noticed). CI and the release workflow
 generate the corpus and set the variable in every job that runs the replays: the two parity jobs of
 `ci.yml`, and in `release.yml` the TypeScript and C# test jobs and the npm and NuGet publish jobs
 (`npm publish` runs `prepublishOnly`, which runs `npm test`, and `nuget-publish` re-runs the C# suite).
