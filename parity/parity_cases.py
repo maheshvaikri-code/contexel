@@ -695,6 +695,45 @@ def _raw_cases() -> List[dict]:
         {"field": "s", "max_tokens": 4, "suffix": ""}, [{"s": long_text}, {"s": "short"}])
     add("truncate_field/astral_suffix_is_one_code_point", "truncate_field",
         {"field": "s", "max_tokens": 4, "suffix": ASTRAL}, [{"s": long_text}])
+
+    # ---- Slice 8: rescore reads words code point by code point and lower-cases as str.lower() ----
+    # A letter outside the BMP is a word character: "a" + U+1D49C + "b" is ONE word (a port that
+    # splits it at the surrogate pair finds "a" and "b": 0.901091 in stem mode instead of 0.277259)
+    astral_word = "a" + ASTRAL_LETTER + "b"
+    add("rescore/stem_keeps_an_astral_letter_inside_its_word", "rescore",
+        {"query": astral_word, "match": "stem"}, [{"snippet": astral_word}, {"snippet": "other"}])
+    add("rescore/word_keeps_an_astral_letter_inside_its_word", "rescore",
+        {"query": astral_word},
+        [{"snippet": "x " + astral_word + " y"}, {"snippet": "a b"}, {"snippet": "other"}])
+    # ... and it is a word character on either side of a term: "a" after it is not the word "a"
+    add("rescore/word_boundary_sees_an_astral_letter", "rescore",
+        {"query": "a b"},
+        [{"snippet": ASTRAL_LETTER + "a b"}, {"snippet": "b" + ASTRAL_LETTER + " a"}, {"snippet": "a b"}])
+    # U+0130 lower-cases to "i" + U+0307 (a combining mark, not a word character), so the text
+    # U+0130 + "stanbul" holds the words "i" and "stanbul", as the query "i" + U+0307 + "stanbul" does
+    dotted_i = chr(0x130)
+    add("rescore/capital_i_with_dot_above_lower_cases_to_i_and_a_dot", "rescore",
+        {"query": "i" + chr(0x307) + "stanbul"},
+        [{"snippet": dotted_i + "stanbul"}, {"snippet": "istanbul"}, {"snippet": "other"}])
+    add("rescore/capital_i_with_dot_above_in_stem_mode", "rescore",
+        {"query": "stanbuls", "match": "stem"}, [{"snippet": dotted_i + "STANBUL"}, {"snippet": "other"}])
+    # A capital sigma at the end of a word lower-cases to the final sigma U+03C2, elsewhere to U+03C3;
+    # case-ignorable characters (here an apostrophe) are skipped when looking for a cased letter
+    sigma, small_sigma, final_sigma = chr(0x3A3), chr(0x3C3), chr(0x3C2)
+    omicron, delta, alpha = chr(0x39F), chr(0x394), chr(0x391)
+    odos_upper = omicron + delta + omicron + sigma
+    odos_lower = chr(0x3BF) + chr(0x3B4) + chr(0x3BF) + final_sigma
+    add("rescore/capital_sigma_at_the_end_of_a_word_is_final", "rescore",
+        {"query": odos_lower},
+        [{"snippet": odos_upper}, {"snippet": odos_lower[:-1] + small_sigma}, {"snippet": "other"}])
+    add("rescore/capital_sigma_before_an_apostrophe_and_a_letter_is_not_final", "rescore",
+        {"query": [chr(0x3B1) + small_sigma, final_sigma]},
+        [{"snippet": alpha + sigma + "'" + alpha}, {"snippet": alpha + "'" + sigma}, {"snippet": sigma + alpha},
+         {"snippet": "other"}])
+    # a digit is not a cased letter: a capital sigma after one is not final
+    add("rescore/capital_sigma_after_a_digit_is_not_final", "rescore",
+        {"query": "1" + small_sigma},
+        [{"snippet": "1" + sigma}, {"snippet": "1" + final_sigma}, {"snippet": "other"}])
     return cases
 
 

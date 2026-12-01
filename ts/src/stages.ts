@@ -349,8 +349,9 @@ export const quarantine = checked(
   )
 );
 
-/* Word matching: identical to Python's [^\W_] on ASCII (all parity
-   vectors); exotic Unicode word classes may differ at the margin. */
+/* Word matching: Python's [^\W_]+ (letters and digits of any plane; an
+   underscore ends a word). Equal to Python 3.12's on every code point of Unicode
+   15.0; Node's newer database can differ on characters added after that. */
 const WORD = /[\p{L}\p{N}]+/gu;
 
 const rescoreStage = traced(

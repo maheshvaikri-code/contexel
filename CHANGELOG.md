@@ -433,6 +433,22 @@ exceptions, all intentional:
 11. Python `tokens.tiktoken_tokenizer()` counts text such as `"<|endoftext|>"`
     as ordinary text (`disallowed_special=()`) instead of raising `ValueError`;
     counts for text without such literals are unchanged.
+12. C# `Rescore` now finds words and lower-cases exactly as Python does (ADR-002,
+    Slice 8), so its scores change for text that holds one of three things, in
+    all three `match` modes, and now equal Python's and TypeScript's. (a) A letter
+    outside the Basic Multilingual Plane (a mathematical script letter, a
+    historic script) used to split its word, because .NET's regular expressions
+    do not count a surrogate pair as a letter; it now stays inside the word, so
+    `a` + U+1D49C + `b` is one word and scores 0.277259 for `match="stem"` where
+    C# gave 0.901091, and a term next to such a letter no longer counts as a
+    whole word. (b) U+0130 (capital I with a dot above) used to stay one
+    character; it now lower-cases to `i` + U+0307, as Python and JavaScript do,
+    so the dot is a boundary and `İstanbul` holds the words `i` and `stanbul`.
+    (c) A capital sigma at the end of a word used to lower-case to the ordinary
+    sigma; it now becomes the final sigma, so the Greek upper-case text `ΟΔΟΣ`
+    matches the query `οδος`, as in Python and TypeScript. Text without those
+    characters scores exactly as before. Substring mode changes only through (b)
+    and (c) (it never splits words). Python and TypeScript are unchanged.
 
 ### Compatibility
 C#: the `Shaped.Wrap` overloads gained an optional `strict` parameter. That is
@@ -468,13 +484,6 @@ same obfuscations.
   the default takes milliseconds. Real text does not contain such runs.
   `normalize="nfc"` is opt-in; if you pass text you do not control, cap its size
   first.
-- In C#, a letter outside the Basic Multilingual Plane (a surrogate pair, such as
-  a mathematical script letter) is not a word character for .NET's regular
-  expressions, so a word is split at it wherever `rescore` tokenizes (the query in
-  every `match` mode, the text in `"word"` and `"stem"`), where Python and
-  TypeScript keep it in the word. This is the word pattern's existing margin,
-  found again by a randomized comparison of the ports; the stemmer itself counts
-  code points identically in all three languages.
 - C# `JsonElement` and `JsonNode`: `quarantine` and `allowlist` do not read
   `System.Text.Json` values (what `JsonSerializer.Deserialize<Dictionary<string,
   object?>>` produces by default). A marker split by a newline inside a nested

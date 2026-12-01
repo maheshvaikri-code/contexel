@@ -3,7 +3,7 @@
     "generated_by": "python contexel (canon)",
     "adr": "docs/adr/001-typescript-parity.md",
     "fixture_records": 6,
-    "case_count": 178
+    "case_count": 186
   },
   "fixture": [
     {
@@ -5990,6 +5990,260 @@
       "expect": [
         {
           "s": "abcdefghijab😀"
+        }
+      ]
+    },
+    {
+      "id": "rescore/stem_keeps_an_astral_letter_inside_its_word",
+      "stage": "rescore",
+      "args": {
+        "query": "a𝒜b",
+        "match": "stem"
+      },
+      "input": [
+        {
+          "snippet": "a𝒜b"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "a𝒜b",
+          "score": 0.277259
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/word_keeps_an_astral_letter_inside_its_word",
+      "stage": "rescore",
+      "args": {
+        "query": "a𝒜b"
+      },
+      "input": [
+        {
+          "snippet": "x a𝒜b y"
+        },
+        {
+          "snippet": "a b"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "x a𝒜b y",
+          "score": 0.392332
+        },
+        {
+          "snippet": "a b",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/word_boundary_sees_an_astral_letter",
+      "stage": "rescore",
+      "args": {
+        "query": "a b"
+      },
+      "input": [
+        {
+          "snippet": "𝒜a b"
+        },
+        {
+          "snippet": "b𝒜 a"
+        },
+        {
+          "snippet": "a b"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "𝒜a b",
+          "score": 0.188001
+        },
+        {
+          "snippet": "b𝒜 a",
+          "score": 0.188001
+        },
+        {
+          "snippet": "a b",
+          "score": 0.611005
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_i_with_dot_above_lower_cases_to_i_and_a_dot",
+      "stage": "rescore",
+      "args": {
+        "query": "i̇stanbul"
+      },
+      "input": [
+        {
+          "snippet": "İstanbul"
+        },
+        {
+          "snippet": "istanbul"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "İstanbul",
+          "score": 1.275078
+        },
+        {
+          "snippet": "istanbul",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_i_with_dot_above_in_stem_mode",
+      "stage": "rescore",
+      "args": {
+        "query": "stanbuls",
+        "match": "stem"
+      },
+      "input": [
+        {
+          "snippet": "İSTANBUL"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "İSTANBUL",
+          "score": 0.277259
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_at_the_end_of_a_word_is_final",
+      "stage": "rescore",
+      "args": {
+        "query": "οδος"
+      },
+      "input": [
+        {
+          "snippet": "ΟΔΟΣ"
+        },
+        {
+          "snippet": "οδοσ"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "ΟΔΟΣ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "οδοσ",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_before_an_apostrophe_and_a_letter_is_not_final",
+      "stage": "rescore",
+      "args": {
+        "query": [
+          "ασ",
+          "ς"
+        ]
+      },
+      "input": [
+        {
+          "snippet": "ΑΣ'Α"
+        },
+        {
+          "snippet": "Α'Σ"
+        },
+        {
+          "snippet": "ΣΑ"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "ΑΣ'Α",
+          "score": 0.481589
+        },
+        {
+          "snippet": "Α'Σ",
+          "score": 0.481589
+        },
+        {
+          "snippet": "ΣΑ",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_after_a_digit_is_not_final",
+      "stage": "rescore",
+      "args": {
+        "query": "1σ"
+      },
+      "input": [
+        {
+          "snippet": "1Σ"
+        },
+        {
+          "snippet": "1ς"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "1Σ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "1ς",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
         }
       ]
     }
