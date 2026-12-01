@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "parity"))
 
 import generate_fuzz as gf  # noqa: E402
 from parity_cases import ALLOWED_KEYS, assert_in_envelope, outcome  # noqa: E402
+from contexel.stem import stem  # noqa: E402
 
 SMALL = 400
 LARGE = 2000
@@ -25,9 +26,12 @@ LARGE = 2000
 # draws and this digest of the first 300 cases (their inputs and arguments, not the canon's answers)
 # are the same on every Python and operating system. Change them only with the generator. The digest
 # still depends on the canon in two places: the redraw rule, and whether a scalar item in a list of
-# records is kept (a case's outcome decides it, ruling S7-6).
+# records is kept (a case's outcome decides it, ruling S7-6). Slice 8 widened the domain (astral
+# letters in every field, U+0130 and the sigmas allowed), which changed every draw from the word
+# list: the digest of Slice 7 was b0094c7ee3bd7ec0b69c1693a7b4e44290cc4440b22b4dd6372966c363c63635.
+# Adding the two-letter roots of the stemmer's undoubling guard moved the stem-word draws again.
 PINNED_DRAWS = [323, 150, 650, 72, 535, 365]
-PINNED_FIRST_300 = "b0094c7ee3bd7ec0b69c1693a7b4e44290cc4440b22b4dd6372966c363c63635"
+PINNED_FIRST_300 = "455267698d269961e84782c4ab2c315c61518986dab99b86ee3c864555d87fd6"
 ERROR_CODES = {"config.contradictory", "config.empty", "config.invalid_pattern",
                "config.invalid_value", "input.field_conflict", "input.not_mapping"}
 
@@ -91,7 +95,25 @@ def test_every_kind_error_code_and_strict_mode_is_covered(large):
     assert min(meta["error_codes"].values()) >= 1, meta["error_codes"]
     assert meta["strict_cases"] >= 100
     wide = [c for c in large["cases"] if any(ord(ch) > 0xFFFF for ch in json.dumps(c["input"], ensure_ascii=False))]
-    assert len(wide) >= 100                               # astral text really is generated (in `note`)
+    assert len(wide) >= 100                               # astral text really is generated
+    # the classes Slice 8 let in really reach rescore: an astral letter, U+0130 and a capital sigma
+    # in a field it reads (standalone rescore cases only; pipelines add more)
+    reads = {"astral": 0, "dotted": 0, "sigma": 0}
+    for c in large["cases"]:
+        if c["stage"] != "rescore" or "expect" not in c:
+            continue
+        fields = c["args"]["fields"]
+        read = "".join(str(r.get(f, "")) for r in c["input"] for f in fields)
+        reads["astral"] += any(ord(ch) > 0xFFFF and unicodedata.category(ch).startswith("L") for ch in read)
+        reads["dotted"] += chr(0x130) in read
+        reads["sigma"] += chr(0x3A3) in read
+    assert min(reads.values()) >= 5, reads               # 19, 11 and 22 of the 2,000 at Slice 8
+    # ... and the stemmer's undoubling guard is reached: a word whose stem keeps a doubled letter at
+    # three code points ("added" to "add"), which no word drawn before Slice 8 produced
+    guard = sum(1 for c in large["cases"] if c["stage"] == "stem" for w in c["input"]
+                if len(stem(w)) == 3 and stem(w)[1] == stem(w)[2] and w != stem(w)
+                and w.rstrip("s").endswith(("ing", "ed")))
+    assert guard >= 20, guard                            # 91 of the 2,000 at Slice 8
     assert sum(1 for c in large["cases"] if c["stage"] == "rescore" and c["args"].get("match") == "stem") >= 10
 
 
@@ -119,13 +141,7 @@ def test_the_domain_rules_hold_in_every_case(large):
     for case in large["cases"]:
         for key, text in list(_walk(case["input"])) + list(_walk(case["args"])):
             assert not excluded & set(text), (case["id"], "a case-special character")
-            for ch in text:
-                if ord(ch) > 0xFFFF and unicodedata.category(ch).startswith("L"):
-                    assert key == "note", (case["id"], "an astral letter outside `note`", key)
             assert not any(0xD800 <= ord(ch) <= 0xDFFF for ch in text), "a lone surrogate"
-        for spec in _stage_specs(case):
-            if spec["stage"] == "rescore":
-                assert "note" not in spec["args"].get("fields", []), case["id"]
         items = case["input"] if case["stage"] in gf.RECORD_KINDS + ["pipeline", "shaped", "join",
                                                                     "trace_report", "trace_dropped_ids"] else []
         if any(not isinstance(i, dict) for i in items):

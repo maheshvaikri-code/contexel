@@ -201,8 +201,10 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
   Python and operating system, is never committed, and a divergence is reproduced with
   `python parity/generate_fuzz.py --seed S --show INDEX`.
 - The fuzz found one gap, in the C# test adapter (it did not pass `truncate_field`'s `suffix`), fixed with three
-  new shared cases. U+0130 and letters outside the Basic Multilingual Plane are margins already recorded in
-  ADR-002, which the fuzz domain excludes. The domain, the margins it excludes and why are in ADR-007.
+  new shared cases. U+0130, the Greek sigmas and letters outside the Basic Multilingual Plane were margins
+  recorded in ADR-002 that the first fuzz domain excluded; C# now repeats Python on all three (Behavior
+  changes, item 12), so the domain includes them, and the generator also reaches the stemmer's undoubling guard.
+  The domain, the margins it still excludes and why are in ADR-007.
 
 ### Changed — benchmark claims (documentation only)
 - "sub-20 ms import" (PyPI README, home page) is now "about 20 ms": contexel's

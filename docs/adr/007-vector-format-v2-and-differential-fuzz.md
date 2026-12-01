@@ -50,24 +50,31 @@ output contains an integer-valued float at ANY stage (an empty query scores ever
 serializes as `0` and so counts differently downstream) is redrawn, and every redraw is counted in
 `_meta.redrawn` (about one case in a thousand); a scalar or null item in a list of records appears only in
 cases that expect `input.not_mapping` (a C# list holds mappings); text uses ASCII, Latin-1, BMP CJK, Hangul
-and Cyrillic letters, emoji, combining marks, control characters and quote characters, and records carry
-non-string values and wide numbers (down to 5e-324, up to 2^53 - 1) that the text stages read.
+and Cyrillic letters, astral letters, emoji, combining marks, control characters and quote characters, U+0130,
+and a Greek capital sigma that is final, not final, or behind an apostrophe (all of which `rescore` reads in
+every field since Slice 8), and records carry non-string values and wide numbers (down to 5e-324, up to
+2^53 - 1) that the text stages read. The stemmer's undoubling guard (three-code-point bases such as `added`) is
+reached by the generator's two-letter roots.
 
 **Margins the domain excludes** (each was measured by allowing the character class, then excluded):
-1. *Astral letters in text that `rescore` reads* (ADR-002 item 7, Slice 5 ruling S5-8): the C# word tokenizer treats
-   a letter outside the BMP differently (135 divergences in 20,000 cases). Astral letters are generated only
-   in the field `note`, which `rescore` never reads; every other stage handles them and is fuzzed on them.
-2. *U+0130 (capital I with dot above)*: already recorded in ADR-002 item 7 since Slice 5; the fuzz did not
-   discover it, it only needed to leave it out. Python and JavaScript lower-case it to `i` and U+0307; .NET's
-   `ToLowerInvariant` leaves it. C# `rescore` tokenizes text containing it differently (31 divergences in
-   6,000 cases when it was allowed). Excluded from the fuzz domain and **open**: a fix would change C#
-   behavior (recorded for the human).
-3. *Other case-special characters* (U+0131, U+017F, U+00DF, U+212A, U+212B, U+1E9E, U+03A3, U+03C2 and
-   U+01C5, with U+0130 above: the whole of `EXCLUDED` in `parity/generate_fuzz.py`): ADR-001 and ADR-002
+1. *Astral letters in text that `rescore` reads*, *U+0130* and *the Greek sigmas U+03A3 and U+03C2*: **fixed in
+   Slice 8, no longer excluded.** Slice 7 left them out because the C# word tokenizer and `ToLowerInvariant`
+   differed from Python (135 divergences in 20,000 cases for astral letters, 31 in 6,000 for U+0130). Slice 8 made C#
+   tokenize by code point and lower-case as `str.lower()` does (ADR-002 item 7), widened the generator, and replayed
+   five seeds of 20,000 cases: 0 divergences in TypeScript and C#, where the old C# tokenizer gave 62 to 70 per seed
+   (45, 30 and 10 for astral letters, U+0130 and sigma on one seed, measured one class at a time).
+2. *Other case-special characters* (U+0131, U+017F, U+00DF, U+212A, U+212B, U+1E9E and U+01C5: the whole of
+   `EXCLUDED` in `parity/generate_fuzz.py`): ADR-001 and ADR-002
    already record that the runtimes' case tables differ for `quarantine`'s case-insensitive matching
    (U+212A against `[A-Z]` diverged once in 20,000 cases in TypeScript). All are excluded as case-special.
    Of these, U+0131 and U+01C5 were allowed in one 6,000-case run and diverged in neither port; they stay
    excluded with the rest.
+3. *U+0130 inside a word that a case-insensitive `quarantine` pattern reads* (found while widening the domain; the
+   case-insensitive margin of ADR-001 and ADR-002): with `patterns=["[A-Z]{3,}"]`, Python quarantines `a` + U+0130 +
+   `b` and U+0130 three times; TypeScript and C# keep both. The generated words put U+0130 only alone or before ASCII
+   letters, where the verdict does not change (five seeds of 20,000 cases, 0 divergences), so the domain avoids it by
+   construction, not by a rule. A future word such as `a` + U+0130 + `b` would surface it; record it here, do not
+   filter it.
 
 **Findings fixed.** The C# case adapter did not pass `truncate_field`'s `suffix` argument (the library did);
 fixed, with three shared cases. A defect of the kind the fuzz is for: with the budget floor of
