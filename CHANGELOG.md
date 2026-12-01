@@ -447,8 +447,9 @@ exceptions, all intentional:
     (c) A capital sigma at the end of a word used to lower-case to the ordinary
     sigma; it now becomes the final sigma, so the Greek upper-case text `ΟΔΟΣ`
     matches the query `οδος`, as in Python and TypeScript. Text without those
-    characters scores exactly as before. Substring mode changes only through (b)
-    and (c) (it never splits words). Python and TypeScript are unchanged.
+    characters scores exactly as before. Substring mode changes through (b) and
+    (c), and through (a) in the query, which is split into words in every mode
+    (the text is never split in that mode). Python and TypeScript are unchanged.
 
 ### Compatibility
 C#: the `Shaped.Wrap` overloads gained an optional `strict` parameter. That is
