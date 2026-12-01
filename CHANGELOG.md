@@ -11,12 +11,12 @@ Read this first. With strict mode off, valid input keeps byte-identical output e
 below; each points to its full entry under Behavior changes.
 
 **All languages**
-- **Catch the new errors.** A wrong call (an unknown option value, a wrong-typed argument, an empty
-  `fields`, a bad `quarantine` regex) raises a typed `ConfigError`; wrong data raises `InputShapeError`. Both
-  derive from `ContexelError`. A handler for the old raw exception no longer sees it: Python `except
-  TypeError` and `except re.error`, TypeScript `instanceof TypeError` and `instanceof SyntaxError`, C#
-  `RegexParseException`. Catch `ContexelError` (Python also `ValueError`; C# `ArgumentException` still works).
-  (Behavior changes 4, 5)
+- **Catch the new errors.** A wrong call (an unknown option value, a wrong-typed argument, a `rescore`
+  query list holding a non-string such as `None` or `404`, an empty `fields`, a bad `quarantine` regex)
+  raises a typed `ConfigError`; wrong data raises `InputShapeError`. Both derive from `ContexelError`. A
+  handler for the old raw exception no longer sees it: Python `except TypeError` and `except re.error`,
+  TypeScript `instanceof TypeError` and `instanceof SyntaxError`, C# `RegexParseException`. Catch
+  `ContexelError` (Python also `ValueError`; C# `ArgumentException` still works). (Behavior changes 4, 5, 6)
 - **`allowlist`:** `True` no longer passes `allowed=[1]`; `allowed="github"` is one value, not its
   characters. (1, 2)
 - **`quarantine`:** a nested value is scanned as its keys and leaves joined by spaces (a custom pattern
@@ -25,17 +25,17 @@ below; each points to its full entry under Behavior changes.
   that already has the `into` key raises `input.field_conflict` (re-running a flag pipeline on its own output
   now raises: pass a different `into`); an item that is not a mapping raises `input.not_mapping` in every
   mode. (3)
-- **Stored audits and fingerprints.** A pipeline that binds a set, a nested pipeline or a tiktoken tokenizer
-  has a new fingerprint, so a fingerprint you stored for one no longer matches. `dropped_ids` now reports a
-  drop that an unrelated id-less record used to hide, so an audit recorded before may have under-reported.
-  (8, 9)
+- **Stored audits and fingerprints.** A pipeline that binds a set, a nested pipeline used directly as a
+  stage, or (Python) a tiktoken tokenizer has a new fingerprint, so a fingerprint you stored for one no
+  longer matches. `dropped_ids` now reports a drop that an unrelated id-less record used to hide, so an
+  audit recorded before may have under-reported. (8, 9)
 - **Bound containers are copied** (Python and TypeScript): editing your own list, dict or set after building a
   stage no longer changes it; build the stage again. (10)
 
 **Python:** `max_tokens` and `min_records` must be a real `int` (`1000.0` and `True` are rejected); `fields`,
-`key` and `query` must be a string or a list or tuple of strings; `strict=` must be a bool; `quarantine`
-also scans the `repr()` of an in-process object value; `tiktoken_tokenizer()` counts `"<|endoftext|>"` as
-text instead of raising. (4, 6, 11)
+`key` and `query` must be a string or a list or tuple of strings; `quarantine` also scans the `repr()` of an
+in-process object value; `tiktoken_tokenizer()` counts `"<|endoftext|>"` as text instead of raising.
+(4, 6, 11)
 
 **TypeScript:** `null` is no longer "use the default" for `fields`, `into`, `proximity`, `match`, `desc`,
 `suffix`, `minRecords`, `action` and `replacePatterns`: omit the option or pass `undefined`. (5)
@@ -43,8 +43,9 @@ text instead of raising. (4, 6, 11)
 **C#:** recompile against the new assembly (`Shaped.Wrap` gained an optional `strict`, `Rescore` and
 `Quarantine` a trailing `normalize`); `Stages.Allowlist(r, "f", null)` is now ambiguous (cast the `null`); a
 `HashSet` or `SortedSet` passed as `fields`, `key`, `patterns` or `query` throws `ConfigException`; and
-`Rescore` scores change for text that holds a letter outside the Basic Multilingual Plane, U+0130 or a
-capital sigma at the end of a word, now equal to Python's and TypeScript's. (7, 12, Compatibility)
+`Rescore` scores can change where the query or the text holds a letter outside the Basic Multilingual
+Plane, U+0130 or a capital sigma at the end of a word (in substring mode an astral letter matters only in
+the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
 
 **New, opt-in, nothing to do:** strict mode, `match="stem"`, `normalize="nfc"`, the payload stages
 `as_records`, `split` and `join`. The default `match="word"` scores are unchanged except as listed above.
@@ -159,7 +160,7 @@ capital sigma at the end of a word, now equal to Python's and TypeScript's. (7, 
 - The shared vectors gain a `stem` case kind (255 word-to-stem pairs in 17
   groups, one per rule and edge: code-point lengths, ignorable characters, case,
   every undoubling letter) and rescore and quarantine cases for `match="stem"` and
-  `normalize` (186 cases in all once Slice 8 landed), identical in all three languages. `stem` itself is not part of the
+  `normalize` (186 cases in all), identical in all three languages. `stem` itself is not part of the
   public API: it is internal in TypeScript and C#, and in Python `contexel.stem`
   is the module.
 
@@ -246,9 +247,10 @@ capital sigma at the end of a word, now equal to Python's and TypeScript's. (7, 
   Python and operating system, is never committed, and a divergence is reproduced with
   `python parity/generate_fuzz.py --seed S --show INDEX`.
 - The fuzz found one gap, in the C# test adapter (it did not pass `truncate_field`'s `suffix`), fixed with three
-  new shared cases. U+0130, the Greek sigmas and letters outside the Basic Multilingual Plane were margins
-  recorded in ADR-002 that the first fuzz domain excluded; C# now repeats Python on all three (Behavior
-  changes, item 12), so the domain includes them, and the generator also reaches the stemmer's undoubling guard.
+  new shared cases. U+0130 and letters outside the Basic Multilingual Plane (margins recorded in ADR-002) and
+  the Greek sigmas (excluded as case-special; C# lower-cased a final capital sigma differently) were left out
+  of the first fuzz domain; C# now repeats Python on all three (Behavior changes, item 12), so the domain
+  includes them, and the generator also reaches the stemmer's undoubling guard.
   The domain, the margins it still excludes and why are in ADR-007.
 
 ### Changed — benchmark claims (documentation only)
