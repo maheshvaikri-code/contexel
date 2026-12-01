@@ -36,7 +36,8 @@ def stem(word: str) -> str:
         w = w[:-1]
     # 2. "ing" or "ed", never both: the one the word ends with is the only
     #    one considered; it is stripped only if a vowel-bearing base of at
-    #    least three code points remains
+    #    least three code points remains, and a doubled letter is undoubled
+    #    only if the base has at least four (added -> add, padded -> pad)
     if w.endswith("ing"):
         suffix = "ing"
     elif w.endswith("ed"):
@@ -47,7 +48,7 @@ def stem(word: str) -> str:
         base = w[: -len(suffix)]
         if len(base) >= 3 and any(c in _VOWELS for c in base):
             w = base
-            if w[-1] == w[-2] and w[-1] in _UNDOUBLE:
+            if len(w) >= 4 and w[-1] == w[-2] and w[-1] in _UNDOUBLE:
                 w = w[:-1]
     # 3. a final "e"
     if len(w) > 3 and w.endswith("e"):

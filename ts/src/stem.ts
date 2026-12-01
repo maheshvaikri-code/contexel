@@ -48,14 +48,17 @@ export function stem(word: string): string {
   }
   // 2. "ing" or "ed", never both: the one the word ends with is the only one
   //    considered; it is stripped only if a vowel-bearing base of at least
-  //    three code points remains
+  //    three code points remains, and a doubled letter is undoubled only if
+  //    the base has at least four (added -> add, padded -> pad)
   const suffix = w.endsWith("ing") ? "ing" : w.endsWith("ed") ? "ed" : "";
   if (suffix) {
     const base = w.slice(0, -suffix.length);
     if (cpLength(base) >= 3 && VOWEL.test(base)) {
       w = base;
       const last = w.charAt(w.length - 1);
-      if (last === w.charAt(w.length - 2) && UNDOUBLE.includes(last)) w = w.slice(0, -1);
+      if (cpLength(w) >= 4 && last === w.charAt(w.length - 2) && UNDOUBLE.includes(last)) {
+        w = w.slice(0, -1);
+      }
     }
   }
   // 3. a final "e"

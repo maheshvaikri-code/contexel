@@ -10,9 +10,12 @@ that all three must reproduce.
 
 It is a **small English suffix stemmer**, not a lemmatizer and not Porter. It
 does not know irregular forms (`ran`, `mice`), other languages, or meaning
-(`configure` and `config` stay apart). It is frozen: a future improvement ships
-under a new `match` name, never by editing these rules, so a policy that says
-`match="stem"` means the same thing for as long as the name exists.
+(`configure` and `config` stay apart). It is frozen from its first release: a
+later improvement ships under a new `match` name, never by editing these rules,
+so a policy that says `match="stem"` means the same thing for as long as the name
+exists. (Before any release, one rule was corrected: the undoubling guard of rule
+2, in Slice 8; see the amendment in
+[ADR-006](adr/006-rescore-matching-modes.md).)
 
 ## Input
 
@@ -38,9 +41,10 @@ any string including the empty one, and never returns a longer word.
    otherwise, if it ends with `ed`, the suffix is `ed`; otherwise there is none.
    Only that one suffix is considered, and only once. Strip it **only if** the
    remaining base has at least 3 code points **and** contains at least one of
-   `a e i o u y`. If it was stripped and the base ends in a doubled letter from
-   `b c d f g h j k m n p q r t v w x`, drop one of the two (`running` to `run`;
-   `falling` stays `fall` because `l` is not on the list).
+   `a e i o u y`. If it was stripped, the base has at least 4 code points and it
+   ends in a doubled letter from `b c d f g h j k m n p q r t v w x`, drop one
+   of the two (`running` to `run`; `falling` stays `fall` because `l` is not on
+   the list; `added` becomes `add` because the base `add` has only 3).
 3. **Final `e`.** If the word now ends with `e` and has more than 3 code
    points, drop the `e` (`parse` to `pars`).
 
@@ -83,6 +87,10 @@ Every row of the tables below is run against the stemmer by
 | `tested` | `test` |
 | `running` | `run` |
 | `stopped` | `stop` |
+| `padded` | `pad` |
+| `added` | `add` |
+| `adding` | `add` |
+| `egged` | `egg` |
 | `falling` | `fall` |
 | `passed` | `pass` |
 | `loading` | `load` |
@@ -126,8 +134,8 @@ Every row of the tables below is run against the stemmer by
 ## Known limits
 
 These are the price of a rule set small enough to repeat exactly in three
-languages. They are documented, not bugs, and changing any of them is a new
-mode, not an edit.
+languages. They are documented, not bugs, and changing any of them once the mode
+is released is a new mode, not an edit.
 
 | word | stem |
 |---|---|
@@ -141,10 +149,7 @@ mode, not an edit.
 | `bias` | `bia` |
 | `ran` | `ran` |
 | `mice` | `mic` |
-| `adds` | `add` |
-| `added` | `ad` |
-| `adding` | `ad` |
-| `egged` | `eg` |
+| `upped` | `upp` |
 | `died` | `died` |
 | `dies` | `die` |
 
@@ -154,10 +159,10 @@ mode, not an edit.
 - A word that ends in `ed` or `ing` by accident is cut when the base is long
   enough and has a vowel (`speed` to `spe`); `using` is left alone only because
   its base, `us`, is shorter than three letters.
-- Undoubling runs after the three-code-point test on the base, so a stem can be
-  two letters (`added` to `ad`) and a word and its inflections can split
-  (`add`/`adds` stay, `added`/`adding` become `ad`; `die`/`dies` stay, `died` is
-  unchanged).
+- Undoubling keeps at least three code points, so a two-letter root with a
+  doubled ending keeps it (`upped` becomes `upp` and does not meet `up`), while
+  `add`, `adds`, `added` and `adding` all become `add`. `die` and `dies` stay
+  `die` and `died` is unchanged (the `ied` rule needs more than 4 code points).
 - English only. Other languages are matched with `match="word"`.
 
 ## Where it applies

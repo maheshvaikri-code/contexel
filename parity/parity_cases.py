@@ -112,10 +112,18 @@ STEM_GROUPS = [
     # that letter's stems change. The synthetic words ("taccing", "tacced", ...)
     # stand in for the letters with no everyday example (c h j q w x).
     ("undoubling_each_listed_letter", [
-        "rubbing", "robbed", "adding", "added", "swimming", "slammed", "barred", "starring",
+        "rubbing", "robbed", "padding", "padded", "swimming", "slammed", "barred", "starring",
         "revving", "revved", "trekking", "trekked", "stuffing", "stuffed", "logging", "logged",
         "running", "planned", "stopping", "stopped", "hitting", "batted"]
         + ["ta" + letter + letter + suffix for letter in "chjqwx" for suffix in ("ing", "ed")]),
+    # undoubling needs a base of at least four code points, so a stem keeps three:
+    # "added" and "adding" meet "add" and "adds"; "padded" still becomes "pad" and
+    # "stopped" "stop" (a guard of five would keep "padd"); "upped" becomes "upp"
+    ("undoubling_keeps_three_code_points", [
+        "add", "adds", "added", "adding", "egg", "eggs", "egged", "egging", "err", "errs",
+        "erred", "erring", "inn", "inned", "inning", "innings", "ebb", "ebbed", "ebbing", "odd",
+        "upped", "upping", "offing", "padded", "padding", "stopped", "bobbed", "bobbing",
+        "nodded", "webbed", "dimmed", "fanned"]),
     # a word ending in "ing" is judged for "ing" only, one ending in "ed" for "ed" only:
     # a stemmer that stripped one and then the other would cut these to "proc", "spe", "emb"
     ("ing_and_ed_are_considered_once", [

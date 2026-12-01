@@ -98,8 +98,9 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
   `parses`, `parsed` and `parsing` are one term and `values` matches `value`. The
   stemmer is a small English suffix stemmer (plurals `sses`, `ies`, `ied` and `s`;
   `ing` and `ed` with a vowel-bearing base of at least three code points and consonant
-  undoubling; a final `e`), identical in all three languages, **frozen** (an
-  improvement ships under a new `match` name) and documented rule by rule, with
+  undoubling only when the base keeps at least four, so `added` and `adding` become
+  `add`, not `ad`; a final `e`), identical in all three languages, **frozen from this
+  release** (an improvement ships under a new `match` name) and documented rule by rule, with
   worked examples that a test runs, in `docs/stemmer-rules.md`. Scoring, IDF, the
   proximity bonus and the rounding are those of `match="word"`. The default
   `match="word"` and every existing output are unchanged.
@@ -112,7 +113,7 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
   other value raises `config.invalid_value`. In C#, `string.Normalize` throws on a
   lone surrogate and on U+FFFE where Python and JavaScript pass them through;
   contexel normalizes the text around such a character, so no input raises.
-- The shared vectors gain a `stem` case kind (223 word-to-stem pairs in 16
+- The shared vectors gain a `stem` case kind (255 word-to-stem pairs in 17
   groups, one per rule and edge: code-point lengths, ignorable characters, case,
   every undoubling letter) and rescore and quarantine cases for `match="stem"` and
   `normalize` (174 cases in all), identical in all three languages. `stem` itself is not part of the

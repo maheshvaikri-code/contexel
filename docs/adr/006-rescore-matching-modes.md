@@ -93,3 +93,22 @@ Decisions the design left open, each recorded in the Slice 5 plan: S5-1 to S5-8 
   mark (the Unicode stream-safe limit) and normalize each piece, prototyped by the
   reviewer (512,000 marks in about 70 ms); it would be a later change, because it
   makes the result differ from exact NFC for runs longer than 30 marks.
+
+## Amendment before the first release (Slice 8, 2026-11-27)
+Decision (2) says improvements ship under a new mode name, never by editing `stem`. That
+rule starts at the first release: `match="stem"` has never been published (it is under
+`[Unreleased]`; the last release, 0.1.17, has no such mode), so no policy in use depends
+on its output. The project owner ruled at the 0.2.0 release decision (2026-11-27, "fix
+before release") that one defect is corrected before the name is frozen:
+- **Undoubling needs a base of at least four code points.** `added` and `adding` became
+  `ad`, so they did not meet `add` and `adds`, and `inning` met `in`, `offing` met `of`
+  and `erring` met `er`. A doubled letter is now dropped only when the base has four or
+  more code points: `added` and `adding` become `add`, `padded` still becomes `pad`,
+  `stopped` still `stop`. Exactly 408 words change (102 three-letter bases, each in four
+  forms), found by exhaustive enumeration and predicted analytically; no stem gets longer.
+  On the BEIR vocabulary 1,518 occurrences of `added` and `adding` now meet `add`; 16
+  occurrences of `upped` and `upping` no longer meet `up`. The published inflected-query
+  benchmark is unchanged (same episodes, identical rows).
+- **From the first release the rule set is frozen**, as Decision (2) says: any later
+  change is a new mode name. The text is `docs/stemmer-rules.md`, which carries the
+  corrected rule and its examples.
