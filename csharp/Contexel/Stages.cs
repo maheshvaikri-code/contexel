@@ -305,10 +305,6 @@ public static class Stages
         });
     }
 
-    // Python's [^\W_] on ASCII; exotic Unicode word classes are a margin
-    private static readonly Regex Word =
-        new(@"[\p{L}\p{N}]+", RegexOptions.CultureInvariant);
-
     /// <summary>Replaces the tool's relevance score with a deterministic lexical
     /// one (BM25 style, computed inside the batch) and writes it to
     /// <paramref name="into"/> on a copy of each record; use before
@@ -348,15 +344,15 @@ public static class Stages
             Check.Str(into, "rescore", "into");
             Check.Choice(match, "rescore", "match", "word", "substring", "stem");
             bool nfc = Check.Normalize(normalize, "rescore") is not null;
-            // NFC first, then lower-case (ADR-006)
-            string Prepare(string text) =>
-                (nfc ? PyCompat.NormalizeNfc(text) : text).ToLowerInvariant();
+            // NFC first, then lower-case as Python's str.lower() does (ADR-006)
+            string Prepare(string text) => PyCompat.PyLower(nfc ? PyCompat.NormalizeNfc(text) : text);
+            // words as Python's [^\W_]+ finds them, code point by code point
             var rawTerms = (validQuery switch
             {
-                string q => Word.Matches(Prepare(q)).Select(m => m.Value),
+                string q => PyCompat.Words(Prepare(q)).Select(w => w.Word),
                 // Python: str(part) for each element of the list
                 System.Collections.IEnumerable qs => qs.Cast<object?>().SelectMany(p =>
-                    Word.Matches(Prepare(PyCompat.PyStr(p))).Select(m => m.Value)),
+                    PyCompat.Words(Prepare(PyCompat.PyStr(p))).Select(w => w.Word)),
                 _ => throw Check.InvalidValue("rescore", "query",
                     "query must be a string or a list of strings"),
             }).ToList();
@@ -367,48 +363,32 @@ public static class Stages
             var texts = records.Select(r => Prepare(string.Join(" ", fieldNames.Select(f =>
                 r.TryGetValue(f, out var v) ? PyCompat.PyStr(v) : "")))).ToList();
 
-            Regex? finder = null;
-            if (match == "word")
-            {
-                string alt = string.Join("|", terms
-                    .OrderByDescending(t => t.Length)
-                    .Select(Regex.Escape));
-                // boundary guards: underscore counts as a boundary
-                finder = new Regex($@"(?<![\p{{L}}\p{{N}}])(?:{alt})(?![\p{{L}}\p{{N}}])",
-                                   RegexOptions.CultureInvariant);
-            }
-
             int n = records.Count;
             var tfs = new List<Dictionary<string, int>>();
             var firsts = new List<Dictionary<string, int>>();
             var df = terms.ToDictionary(t => t, _ => 0);
             foreach (var text in texts)
             {
-                // Python positions are code points; .NET Match.Index is UTF-16
-                var toCp = PyCompat.CodePointIndexer(text);
                 var row = new Dictionary<string, int>();
                 var first = new Dictionary<string, int>();
-                if (finder is not null)
+                if (match != "substring")
                 {
-                    foreach (Match m in finder.Matches(text))
+                    // Python's word mode finds each whole word that equals a term (its
+                    // pattern is the term between two non-word characters): the same
+                    // thing as tokenizing the text and keeping the words that are terms.
+                    // Positions are code points, as Python counts them.
+                    foreach (var (word, start) in PyCompat.Words(text))
                     {
-                        string t = m.Value;
-                        row[t] = row.GetValueOrDefault(t) + 1;
-                        if (!first.ContainsKey(t)) first[t] = toCp(m.Index);
-                    }
-                }
-                else if (match == "stem")
-                {
-                    foreach (Match m in Word.Matches(text))
-                    {
-                        string t = Stem.Of(m.Value);
+                        string t = match == "stem" ? Stem.Of(word) : word;
                         if (!df.ContainsKey(t)) continue;
                         row[t] = row.GetValueOrDefault(t) + 1;
-                        if (!first.ContainsKey(t)) first[t] = toCp(m.Index);
+                        if (!first.ContainsKey(t)) first[t] = start;
                     }
                 }
                 else
                 {
+                    // Python positions are code points; .NET string indexes are UTF-16
+                    var toCp = PyCompat.CodePointIndexer(text);
                     foreach (var t in terms)
                     {
                         int idx = text.IndexOf(t, StringComparison.Ordinal);

@@ -408,4 +408,124 @@ internal static class PyCompat
     ];
 
     public static string PyRstrip(string text) => text.TrimEnd(PyWhitespace);
+
+    /* ------------------ rescore: words and lower-casing ------------------ */
+
+    /// <summary>Python's <c>[^\W_]</c> for one code point: a letter or a number
+    /// (general category L or N, exactly what Python's <c>str.isalnum()</c>
+    /// accepts), never the underscore. A .NET regular expression cannot say this
+    /// for a code point outside the BMP: it sees two surrogates, neither a word
+    /// character. A lone surrogate is not a word character, as in Python.</summary>
+    internal static bool IsWordCodePoint(int cp) =>
+        CharUnicodeInfo.GetUnicodeCategory(cp) is UnicodeCategory.UppercaseLetter
+            or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter
+            or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter
+            or UnicodeCategory.DecimalDigitNumber or UnicodeCategory.LetterNumber
+            or UnicodeCategory.OtherNumber;
+
+    /// <summary>The words of <paramref name="text"/> as Python's
+    /// <c>re.finditer(r"[^\W_]+", text)</c> finds them, read code point by code
+    /// point (a letter outside the BMP stays inside its word), each with the
+    /// code-point index where it starts.</summary>
+    internal static List<(string Word, int Start)> Words(string text)
+    {
+        var words = new List<(string, int)>();
+        int start = -1, startCp = 0, cp = 0;
+        for (int i = 0; i < text.Length; cp++)
+        {
+            bool pair = IsPairAt(text, i);
+            if (IsWordCodePoint(pair ? char.ConvertToUtf32(text[i], text[i + 1]) : text[i]))
+            {
+                if (start < 0) (start, startCp) = (i, cp);
+            }
+            else if (start >= 0)
+            {
+                words.Add((text[start..i], startCp));
+                start = -1;
+            }
+            i += pair ? 2 : 1;
+        }
+        if (start >= 0) words.Add((text[start..], startCp));
+        return words;
+    }
+
+    private const char CapitalIWithDotAbove = (char)0x130;
+    private const char CapitalSigma = (char)0x3A3;
+    private const char SmallSigma = (char)0x3C3;
+    private const char FinalSigma = (char)0x3C2;
+    private const char CombiningDotAbove = (char)0x307;
+
+    /// <summary>Python's <c>str.lower()</c> (and JavaScript's
+    /// <c>toLowerCase()</c>). .NET's <c>ToLowerInvariant</c> is a simple,
+    /// one-unit-for-one-unit mapping, which differs in two places: U+0130 lower-cases
+    /// to "i" followed by U+0307 (its full case mapping), and a capital sigma that
+    /// ends a word (Unicode's Final_Sigma context) lower-cases to the final sigma
+    /// U+03C2. Everything else is <c>ToLowerInvariant</c>.</summary>
+    internal static string PyLower(string text)
+    {
+        string lower = text.ToLowerInvariant();
+        if (text.IndexOf(CapitalIWithDotAbove) < 0 && text.IndexOf(CapitalSigma) < 0) return lower;
+        var sb = new StringBuilder(text.Length + 8);
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == CapitalIWithDotAbove) sb.Append('i').Append(CombiningDotAbove);
+            else if (text[i] == CapitalSigma) sb.Append(IsFinalSigmaAt(text, i) ? FinalSigma : SmallSigma);
+            else sb.Append(lower[i]); // ToLowerInvariant keeps every UTF-16 index in place
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Final_Sigma: a cased letter before the sigma and none after it,
+    /// skipping case-ignorable characters on both sides (CPython's
+    /// <c>handle_capital_sigma</c>).</summary>
+    private static bool IsFinalSigmaAt(string text, int at)
+    {
+        int j = at;
+        int before = -1;
+        while (j > 0)
+        {
+            j -= j >= 2 && char.IsLowSurrogate(text[j - 1]) && char.IsHighSurrogate(text[j - 2]) ? 2 : 1;
+            int c = CodePointAt(text, j);
+            if (!IsCaseIgnorable(c)) { before = c; break; }
+        }
+        if (before < 0 || !IsCased(before)) return false;
+        for (int k = at + 1; k < text.Length; k += IsPairAt(text, k) ? 2 : 1)
+        {
+            int c = CodePointAt(text, k);
+            if (!IsCaseIgnorable(c)) return !IsCased(c);
+        }
+        return true;
+    }
+
+    // Word_Break MidLetter, MidNumLet and Single_Quote: the case-ignorable
+    // characters that general categories do not name
+    private static readonly int[] MidWordPunctuation =
+        [0x27, 0x2E, 0x3A, 0xB7, 0x387, 0x55F, 0x5F4, 0x2018, 0x2019, 0x2024, 0x2027,
+         0xFE13, 0xFE52, 0xFE55, 0xFF07, 0xFF0E, 0xFF1A];
+
+    /// <summary>Unicode's Case_Ignorable: categories Mn, Me, Cf, Lm and Sk, and the
+    /// mid-word punctuation of the word-break rules.</summary>
+    private static bool IsCaseIgnorable(int cp) =>
+        CharUnicodeInfo.GetUnicodeCategory(cp) is UnicodeCategory.NonSpacingMark
+            or UnicodeCategory.EnclosingMark or UnicodeCategory.Format
+            or UnicodeCategory.ModifierLetter or UnicodeCategory.ModifierSymbol
+        || Array.IndexOf(MidWordPunctuation, cp) >= 0;
+
+    /// <summary>Unicode's Cased (Lowercase, Uppercase or Lt), for the characters
+    /// the Final_Sigma test can reach (case-ignorable ones are skipped before it
+    /// asks): categories Lu, Ll and Lt, a character with a case mapping (the Roman
+    /// numerals, the circled letters), U+00AA and U+00BA, and the squared,
+    /// circled and negative capital letters U+1F130 to U+1F189.</summary>
+    private static bool IsCased(int cp)
+    {
+        if (CharUnicodeInfo.GetUnicodeCategory(cp) is UnicodeCategory.UppercaseLetter
+            or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter)
+            return true;
+        if (cp is 0xAA or 0xBA || cp is >= 0x1F130 and <= 0x1F149 || cp is >= 0x1F150 and <= 0x1F169
+            || cp is >= 0x1F170 and <= 0x1F189)
+            return true;
+        if (cp > 0xFFFF || char.IsSurrogate((char)cp)) return false;
+        char ch = (char)cp;
+        return char.ToLowerInvariant(ch) != ch || char.ToUpperInvariant(ch) != ch;
+    }
 }

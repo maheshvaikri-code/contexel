@@ -3,7 +3,7 @@
     "generated_by": "python contexel (canon)",
     "adr": "docs/adr/001-typescript-parity.md",
     "fixture_records": 6,
-    "case_count": 177
+    "case_count": 194
   },
   "fixture": [
     {
@@ -4824,8 +4824,8 @@
       "input": [
         "rubbing",
         "robbed",
-        "adding",
-        "added",
+        "padding",
+        "padded",
         "swimming",
         "slammed",
         "barred",
@@ -4860,8 +4860,8 @@
       "expect": [
         "rub",
         "rob",
-        "ad",
-        "ad",
+        "pad",
+        "pad",
         "swim",
         "slam",
         "bar",
@@ -4892,6 +4892,79 @@
         "taw",
         "tax",
         "tax"
+      ]
+    },
+    {
+      "id": "stem/undoubling_keeps_three_code_points",
+      "stage": "stem",
+      "args": {},
+      "input": [
+        "add",
+        "adds",
+        "added",
+        "adding",
+        "egg",
+        "eggs",
+        "egged",
+        "egging",
+        "err",
+        "errs",
+        "erred",
+        "erring",
+        "inn",
+        "inned",
+        "inning",
+        "innings",
+        "ebb",
+        "ebbed",
+        "ebbing",
+        "odd",
+        "upped",
+        "upping",
+        "offing",
+        "padded",
+        "padding",
+        "stopped",
+        "bobbed",
+        "bobbing",
+        "nodded",
+        "webbed",
+        "dimmed",
+        "fanned"
+      ],
+      "expect": [
+        "add",
+        "add",
+        "add",
+        "add",
+        "egg",
+        "egg",
+        "egg",
+        "egg",
+        "err",
+        "err",
+        "err",
+        "err",
+        "inn",
+        "inn",
+        "inn",
+        "inn",
+        "ebb",
+        "ebb",
+        "ebb",
+        "odd",
+        "upp",
+        "upp",
+        "off",
+        "pad",
+        "pad",
+        "stop",
+        "bob",
+        "bob",
+        "nod",
+        "web",
+        "dim",
+        "fan"
       ]
     },
     {
@@ -5917,6 +5990,609 @@
       "expect": [
         {
           "s": "abcdefghijab😀"
+        }
+      ]
+    },
+    {
+      "id": "rescore/stem_keeps_an_astral_letter_inside_its_word",
+      "stage": "rescore",
+      "args": {
+        "query": "a𝒜b",
+        "match": "stem"
+      },
+      "input": [
+        {
+          "snippet": "a𝒜b"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "a𝒜b",
+          "score": 0.277259
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/word_keeps_an_astral_letter_inside_its_word",
+      "stage": "rescore",
+      "args": {
+        "query": "a𝒜b"
+      },
+      "input": [
+        {
+          "snippet": "x a𝒜b y"
+        },
+        {
+          "snippet": "a b"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "x a𝒜b y",
+          "score": 0.392332
+        },
+        {
+          "snippet": "a b",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/word_boundary_sees_an_astral_letter",
+      "stage": "rescore",
+      "args": {
+        "query": "a b"
+      },
+      "input": [
+        {
+          "snippet": "𝒜a b"
+        },
+        {
+          "snippet": "b𝒜 a"
+        },
+        {
+          "snippet": "a b"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "𝒜a b",
+          "score": 0.188001
+        },
+        {
+          "snippet": "b𝒜 a",
+          "score": 0.188001
+        },
+        {
+          "snippet": "a b",
+          "score": 0.611005
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_i_with_dot_above_lower_cases_to_i_and_a_dot",
+      "stage": "rescore",
+      "args": {
+        "query": "i̇stanbul"
+      },
+      "input": [
+        {
+          "snippet": "İstanbul"
+        },
+        {
+          "snippet": "istanbul"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "İstanbul",
+          "score": 1.275078
+        },
+        {
+          "snippet": "istanbul",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_i_with_dot_above_in_stem_mode",
+      "stage": "rescore",
+      "args": {
+        "query": "stanbuls",
+        "match": "stem"
+      },
+      "input": [
+        {
+          "snippet": "İSTANBUL"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "İSTANBUL",
+          "score": 0.277259
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_at_the_end_of_a_word_is_final",
+      "stage": "rescore",
+      "args": {
+        "query": "οδος"
+      },
+      "input": [
+        {
+          "snippet": "ΟΔΟΣ"
+        },
+        {
+          "snippet": "οδοσ"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "ΟΔΟΣ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "οδοσ",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_before_an_apostrophe_and_a_letter_is_not_final",
+      "stage": "rescore",
+      "args": {
+        "query": [
+          "ασ",
+          "ς"
+        ]
+      },
+      "input": [
+        {
+          "snippet": "ΑΣ'Α"
+        },
+        {
+          "snippet": "Α'Σ"
+        },
+        {
+          "snippet": "ΣΑ"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "ΑΣ'Α",
+          "score": 0.481589
+        },
+        {
+          "snippet": "Α'Σ",
+          "score": 0.481589
+        },
+        {
+          "snippet": "ΣΑ",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_after_a_digit_is_not_final",
+      "stage": "rescore",
+      "args": {
+        "query": "1σ"
+      },
+      "input": [
+        {
+          "snippet": "1Σ"
+        },
+        {
+          "snippet": "1ς"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "1Σ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "1ς",
+          "score": 0
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/substring_window_counts_code_points",
+      "stage": "rescore",
+      "args": {
+        "query": "ab cd",
+        "match": "substring"
+      },
+      "input": [
+        {
+          "snippet": "ab𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜cd",
+          "gap": 79
+        },
+        {
+          "snippet": "ab𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜cd",
+          "gap": 80
+        },
+        {
+          "snippet": "ab𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜cd",
+          "gap": 81
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "ab𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜cd",
+          "gap": 79,
+          "score": 0.463677
+        },
+        {
+          "snippet": "ab𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜cd",
+          "gap": 80,
+          "score": 0.463677
+        },
+        {
+          "snippet": "ab𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜𝒜cd",
+          "gap": 81,
+          "score": 0.28534
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/word_characters_include_number_and_modifier_letters",
+      "stage": "rescore",
+      "args": {
+        "query": "ab"
+      },
+      "input": [
+        {
+          "snippet": "x abⅠ y"
+        },
+        {
+          "snippet": "x ab² y"
+        },
+        {
+          "snippet": "x ab½cd y"
+        },
+        {
+          "snippet": "x ʰab y"
+        },
+        {
+          "snippet": "x abǅcd y"
+        },
+        {
+          "snippet": "x ab y"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "x abⅠ y",
+          "score": 0
+        },
+        {
+          "snippet": "x ab² y",
+          "score": 0
+        },
+        {
+          "snippet": "x ab½cd y",
+          "score": 0
+        },
+        {
+          "snippet": "x ʰab y",
+          "score": 0
+        },
+        {
+          "snippet": "x abǅcd y",
+          "score": 0
+        },
+        {
+          "snippet": "x ab y",
+          "score": 0.669591
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/stem_words_include_number_and_modifier_letters",
+      "stage": "rescore",
+      "args": {
+        "query": "parse",
+        "match": "stem"
+      },
+      "input": [
+        {
+          "snippet": "we parsingⅠ it"
+        },
+        {
+          "snippet": "we parsed² it"
+        },
+        {
+          "snippet": "we parses½ it"
+        },
+        {
+          "snippet": "we ʰparsing it"
+        },
+        {
+          "snippet": "we parsingǅ it"
+        },
+        {
+          "snippet": "we parsing it"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "we parsingⅠ it",
+          "score": 0
+        },
+        {
+          "snippet": "we parsed² it",
+          "score": 0
+        },
+        {
+          "snippet": "we parses½ it",
+          "score": 0
+        },
+        {
+          "snippet": "we ʰparsing it",
+          "score": 0
+        },
+        {
+          "snippet": "we parsingǅ it",
+          "score": 0
+        },
+        {
+          "snippet": "we parsing it",
+          "score": 0.669591
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_skips_a_format_character",
+      "stage": "rescore",
+      "args": {
+        "query": [
+          "ς",
+          "ασ"
+        ]
+      },
+      "input": [
+        {
+          "snippet": "Α­Σ"
+        },
+        {
+          "snippet": "ΑΣ­Α"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "Α­Σ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "ΑΣ­Α",
+          "score": 0.392332
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_skips_a_combining_mark",
+      "stage": "rescore",
+      "args": {
+        "query": [
+          "ς",
+          "ασ"
+        ]
+      },
+      "input": [
+        {
+          "snippet": "ΆΣ"
+        },
+        {
+          "snippet": "ΑΣ́Α"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "ΆΣ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "ΑΣ́Α",
+          "score": 0.392332
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_skips_a_modifier_letter",
+      "stage": "rescore",
+      "args": {
+        "query": [
+          "αʰς",
+          "ασʰα"
+        ]
+      },
+      "input": [
+        {
+          "snippet": "ΑʰΣ"
+        },
+        {
+          "snippet": "ΑΣʰΑ"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "ΑʰΣ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "ΑΣʰΑ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_after_an_ordinal_indicator_is_final",
+      "stage": "rescore",
+      "args": {
+        "query": [
+          "ªς",
+          "ºς"
+        ]
+      },
+      "input": [
+        {
+          "snippet": "ªΣ"
+        },
+        {
+          "snippet": "ºΣ"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "ªΣ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "ºΣ",
+          "score": 0.392332
+        },
+        {
+          "snippet": "other",
+          "score": 0
+        }
+      ]
+    },
+    {
+      "id": "rescore/capital_sigma_after_a_cased_symbol_or_number_is_final",
+      "stage": "rescore",
+      "args": {
+        "query": [
+          "ς",
+          "ⅰς"
+        ]
+      },
+      "input": [
+        {
+          "snippet": "ⒶΣ"
+        },
+        {
+          "snippet": "🄰Σ"
+        },
+        {
+          "snippet": "ⅠΣ"
+        },
+        {
+          "snippet": "other"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": "ⒶΣ",
+          "score": 0.277259
+        },
+        {
+          "snippet": "🄰Σ",
+          "score": 0.277259
+        },
+        {
+          "snippet": "ⅠΣ",
+          "score": 0.481589
+        },
+        {
+          "snippet": "other",
+          "score": 0
         }
       ]
     }

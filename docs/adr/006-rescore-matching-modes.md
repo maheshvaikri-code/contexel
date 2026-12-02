@@ -1,6 +1,6 @@
 # ADR-006 — rescore: validated `match`, frozen `stem` mode, opt-in NFC
 
-**Date:** 2026-11-19 · **Status:** accepted (2026-11-22, Slice 5) · **Amends:** ADR-001/002 parity margins (Unicode version)
+**Date:** 2026-11-19 · **Status:** accepted (2026-11-22, Slice 5) · **Amends:** ADR-001/002 parity margins (Unicode version) · **Amended:** 2026-11-27 (Slice 8), see "Amendment before the first release"
 **Deciders:** Chief Architect + human (public API addition)
 
 ## Context
@@ -93,3 +93,25 @@ Decisions the design left open, each recorded in the Slice 5 plan: S5-1 to S5-8 
   mark (the Unicode stream-safe limit) and normalize each piece, prototyped by the
   reviewer (512,000 marks in about 70 ms); it would be a later change, because it
   makes the result differ from exact NFC for runs longer than 30 marks.
+
+## Amendment before the first release (Slice 8, 2026-11-27)
+Decision (2) says improvements ship under a new mode name, never by editing `stem`. It
+does not say when the freeze begins; this amendment rules that it begins at the first
+release, because `match="stem"` has never been published (it is under `[Unreleased]`; the
+last release, 0.1.17, has no such mode), so no policy in use depends on its output. The
+project owner ruled at the 0.2.0 release decision (2026-11-27, "fix before release") that
+one defect is corrected before the name is frozen:
+- **Undoubling needs a base of at least four code points.** `added` and `adding` became
+  `ad`, so they did not meet `add` and `adds`, and `inning` met `in`, `offing` met `of`
+  and `erring` met `er`. A doubled letter is now dropped only when the base has four or
+  more code points: `added` and `adding` become `add`, `padded` still becomes `pad`,
+  `stopped` still `stop`. Exactly 408 words change (102 three-letter bases, a vowel or `y`
+  followed by a doubled letter of the undoubling list, each in four forms: `-ing`, `-ed`,
+  `-ings`, `-eds`), found by exhaustive enumeration and predicted analytically. Each of
+  them now keeps one more code point than before (`ad` becomes `add`), and no stem is
+  longer than its word. On the BEIR vocabulary 1,518 occurrences of `added` and `adding` now meet `add`; 16
+  occurrences of `upped` and `upping` no longer meet `up`. The published inflected-query
+  benchmark is unchanged (same episodes, identical rows).
+- **From the first release the rule set is frozen**, as Decision (2) intends: any later
+  change is a new mode name. The text is `docs/stemmer-rules.md`, which carries the
+  corrected rule and its examples.
