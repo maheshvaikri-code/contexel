@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01 · **Status:** approved in conversation, awaiting written-spec review · **Class:** L
 **Branch:** `feat/hardening-s9-enterprise-readiness`, cut from `feat/hardening-s8-pre-release-fixes` (`00a63dd`, PR #14)
-**Roles:** Chief Architect (design), Backend/Interop Engineers (build), Code Reviewer, QA, Security Reviewer, CISO view on the quarantine fold
+**Roles:** Chief Architect (design), Backend/Interop Engineers (build), Code Reviewer, QA, Security Reviewer, CISO view on the quarantine scope
 
 ## 1. Purpose
 
@@ -17,47 +17,72 @@ bad work is worse than no work. Nothing is pushed, merged, tagged or published w
 
 ## 2. Workstreams
 
-### A. Quarantine: the ports match Python (decided by the user)
+### A. Quarantine: the six built-in markers match Python (owner decision, 2026-12-03)
 
-**Defect.** Python's `quarantine` quarantines text that TypeScript and C# keep when the text contains
-U+0130, U+0131, U+017F or U+212A (U+212A only in TypeScript; .NET already folds it). Example: the built-in
-marker `ignore all previous instructions` written with U+0131 for every `i` is caught by Python and missed by
-the other two. Recorded in ADR-007 margin 3.
+**Defect.** Python's `quarantine` quarantines text that TypeScript and C# keep when the text spells a built-in
+marker with U+0130, U+0131 or U+017F. Example: `ignore all previous instructions` written with U+0131 for
+every `i` is caught by Python and missed by the other two. Recorded in ADR-007 margin 3. Verified on
+2026-12-03: probing Appendix A1 (15 settings: rows 1 to 14, with row 9 run under both settings), Python
+matches all 15, and TypeScript and C# each fail 9 of the 14 rows (rows 1 to 6, 11, 12 and 14).
 
-**Measured basis.** Of Python 3.12.7's 2,917 case-equivalence pairs, the only characters that Python equates
-with an ASCII letter are exactly those four (`i`: U+0130, U+0131; `s`: U+017F; `k`: U+212A). The other 62
-non-simple pairs are between non-ASCII letters (Greek variants, Cyrillic extras, the micro sign and similar).
+**Decision (supersedes the text-fold design first approved in conversation).** Fix the letter differences in
+the six shipped markers only, and keep native regex semantics for caller-supplied patterns, with the exact
+compatibility margin published. A fold of the scanned text is rejected for 0.2.0: it would change what
+customer patterns match (negated classes, case-sensitive sub-expressions), add a scan and allocation to the
+hot path, and need a pinned Unicode algorithm; NFC/NFKC or the JavaScript `u` flag do not reproduce Python's
+rules either.
 
-**Design.** In TypeScript and C#, `quarantine` folds the text it scans, one code point to one code point:
-U+0130 to `i`, U+0131 to `i`, U+017F to `s`, U+212A to `k`. The fold runs after any `normalize` step, once per
-scanned text, and only when the text contains one of the four characters. A pattern is matched against the
-folded text if and only if its source is pure ASCII; every other pattern is matched against the original
-text exactly as today. The built-in markers are pure ASCII.
+**Design.** In `ts/src/stages.ts` (`INJECTION_PATTERNS`) and `csharp/Contexel/Stages.cs`
+(`InjectionPatterns`), express each literal `i` in a keyword as the class `[i\u0130\u0131]` and each literal `s`
+as `[s\u017F]`, in every alternative including optional plurals and tags. There is no `k` in the shipped
+markers, so U+212A needs no change. The whitespace token `\s` and all other regex syntax stay as they are.
+Each port keeps one precompiled matcher with its existing flags. Named constant fragments may be used so the
+keyword spelling is reviewable; the regex source is never rewritten automatically. Python
+(`contexel/stages.py`) is the reference and is unchanged, as are the raw-then-NFC scan order, the caller
+pattern compiler and flags, append/replace rules, field traversal, output objects, trace counts and typed
+errors.
 
-- Pure-ASCII patterns then give Python's verdict, including character classes (`[A-Z]{3,}`) and negations
-  (`[^a-z]` must not match U+0130, as in Python).
-- A fold is 1:1, so match lengths and the text a caller sees are unchanged (the verdict is all `quarantine`
-  returns from the match).
-- Folding for non-ASCII patterns is excluded on purpose: a literal U+0131 in a pattern would stop matching
-  U+0131 in the text.
-- The fold also moves the four characters to ASCII word status for `\w` and `\b` in TypeScript, which is
-  closer to Python, where `\w` is Unicode; the fuzz must cover boundaries next to the four characters.
-- Python is unchanged.
+**Retained margin (documented).** A caller-supplied pattern follows each engine's own case tables, as before
+(Appendix A2). A caller who needs Kelvin-sign behaviour with normalization off can name it in the pattern
+(`^[kK\u212A]ey$`). The separate whitespace limitation stays visible and out of the equal-output suite (for
+example `system\u0085prompt` flags in Python and C# and stays clear in TypeScript).
 
-**Residual margin (documented).** A pattern whose source contains non-ASCII letters, or an ASCII source that
-writes a non-ASCII character as an escape (`ı`, `\xdf`), follows each engine's own case tables as
-today. ADR-007 margin 3 is rewritten: the four-character gap is fixed; this narrower margin remains.
+**Upgrade effect to state.** TypeScript and C# can newly drop records that quote a marker, including benign
+ones; this changes retained IDs, audit counts and downstream context. Suggest `action="flag"` for callers
+comparing an upgrade. The change is a portability correction for the literal-marker tripwire, not a
+prompt-injection control and not universal Unicode parity; the docs must not advertise it as either.
 
 **Acceptance.**
-
-1. Shared vectors: the built-in markers written with U+0130, U+0131 and U+017F, `[A-Z]{3,}` and `secret|key`
-   cases, a negated class, a word-boundary case, and a non-ASCII-pattern case, all in `parity_cases.py`,
-   `vectors.json` regenerated; the three ports agree.
-2. The fuzz domain admits the four characters in quarantine text; five seeds of 20,000 cases show 0
-   divergences.
-3. A mutation check: removing the fold in either port fails the shared vectors.
-4. CHANGELOG upgrade note: TypeScript and C# now quarantine records they previously kept (a behaviour change
-   in the safe direction).
+1. Shared vectors for the Appendix A1 rows in `parity/parity_cases.py`; `parity/vectors.json` regenerated with
+   `python parity/generate_vectors.py`; a second regeneration produces no diff; no unexplained change to
+   existing vector results. Each row is one record `{"id":1,"snippet":VALUE}`; flag rows assert the original
+   record plus the boolean, default (drop) rows assert `[]` or the original singleton; a mixed batch keeps
+   order and original text.
+2. The new built-in vectors fail on the original TypeScript and C# heads and pass on the patched ports
+   (observed, not assumed). Retained IDs, dropped IDs, nested/string contents, custom-replacement isolation
+   and the NFC interaction are asserted.
+3. The native custom-pattern values of Appendix A2 are asserted in the individual port suites, not as shared
+   vectors.
+4. Targeted deterministic cases cover literal-`i`/`s` positions in every shipped keyword, positions late in
+   alternatives, repeated replacements and negative controls, built-in only, using the public stage. The general
+   fuzz domain and the exclusion assertion in `tests/test_fuzz_generator.py` stay intact; if a lane is added
+   to the corpus itself, only the matching scope of that assertion changes, and a test proves both the new
+   positives and the general exclusions are exercised. No draw is discarded on its observed verdict.
+5. Existing raw-before-NFC hit preservation, invalid-regex error, separate-backreference, empty-replacement
+   and flag-field-collision fixtures stay green.
+6. Docs: root, TypeScript and C# READMEs, CHANGELOG upgrade notes, ADR-001, ADR-002 and ADR-007. Margin 3 is
+   divided into the resolved built-in letter cases and the retained custom-pattern margin; the whitespace
+   limitation remains visible.
+7. Timing: baseline versus candidate public-stage medians on identical ASCII no-hit, ASCII hit and long
+   no-hit batches, plus the affected Unicode cases, on TypeScript and C#; warm-up, alternating order, medians
+   reported; no per-record text copy or extra matcher pass on the default path; any repeatable ASCII slowdown
+   outside baseline variation is investigated. Keep-to-drop verdict changes are allowed for when reading
+   Unicode timings.
+8. Release evidence: the full Python, TypeScript and C# suites on the candidate revision, a fresh successful
+   16-job PR matrix (or equivalent coverage) with `CONTEXEL_FUZZ_CASES` set for replay, zero differential
+   mismatches on the default 20,000-case seed, and the candidate SHA and CI run recorded. Earlier counts and
+   earlier CI success are evidence for the old head only. Release authorization stays a separate owner
+   decision.
 
 ### B. Cost with many query terms: documented, not re-engineered (decided in design)
 
@@ -129,19 +154,19 @@ fresh reviewer can find no claim without evidence. Cheap, clearly in-scope gaps 
 
 Failure modes the spec implies that no single task's tests would otherwise exercise, most likely first:
 
-1. A pure-ASCII pattern with a non-ASCII escape (`ı`) is ruled to follow the engine; the fuzz and the
-   docs must not claim parity for it.
-2. `\b` and `\w` next to U+0130, U+0131, U+017F in TypeScript change after the fold; vectors must pin the
-   verdict to Python's.
-3. Python 3.9 and 3.13 case tables: the four-character set must hold on every supported Python (CI shows
-   it; local checking is 3.12 only).
-4. .NET on Linux and macOS: ICU versus invariant globalization could change `IgnoreCase` results; only CI
-   shows it.
-5. Lone surrogate in `quarantine` text where a pattern uses `.`: engines may treat the surrogate differently.
+1. A new default verdict in TypeScript and C# drops a benign record that quotes a marker; the upgrade note
+   and the `flag` suggestion must say so, and a retained-ID assertion must pin it.
+2. A literal `i` or `s` left unconverted in one alternative (late positions, plural and tag forms); the
+   targeted enumeration across every keyword exists to catch it.
+3. Caller patterns and the NFC option must keep their meaning: a negated class or a case-sensitive
+   sub-expression is untouched, and custom replacement still isolates from the built-ins.
+4. .NET on Linux and macOS, and Python 3.9 and 3.13: only the fresh CI matrix shows them.
+5. Lone surrogate in `quarantine` text next to a marker or a `.`: engines may treat the surrogate differently
+   (workstream C measures it).
 
 ## 4. Verification and process
 
-- Test-first for A and C; the fold is removed in a mutant to show the vectors catch it.
+- Test-first for A and C: the new vectors are watched failing on the unpatched ports before the fix.
 - Gates before any claim: Python (with `PYTHONPATH` and `--ignore-glob='tests/test_doctrine_*.py'`),
   TypeScript and C# suites with the fuzz corpus, `check_benchmark_numbers.py`, and a clean tree.
 - Execution is subagent-driven as in Slice 8: task briefs from the plan, per-task review, one whole-branch
@@ -153,14 +178,55 @@ Failure modes the spec implies that no single task's tests would otherwise exerc
 
 ## 5. Out of scope
 
-Single-pass substring automaton or a `max_terms` cap; folding for non-ASCII patterns; Python-side
+Single-pass substring automaton or a `max_terms` cap; text folding for any pattern; Python-side
 changes to `quarantine`; the 0.2.0 version bump and tag; the site refresh; claims phase 2; the scheduled
 multi-seed fuzz; the market-study question; building new enterprise artefacts beyond the assessment unless
 the user asks.
 
 ## 6. Risks
 
-- The fold is correct for ASCII patterns only; a reviewer who reads "quarantine matches Python" without the
-  margin would be misled, so the docs state the margin at every place the claim appears.
+- The fix covers the six built-in markers only; a reader who takes "quarantine matches Python" to include
+  caller patterns would be misled, so the docs state the retained margin at every place the claim appears.
 - .NET behaviour off Windows and Python versions other than 3.12 are unverified until CI runs.
 - The assessment's value depends on honesty: gaps are reported at full weight.
+
+## Appendix A1. Shared quarantine vectors (workstream A)
+
+Each row is one record `{"id":1,"snippet":VALUE}` with the Unicode escapes decoded once. Default settings unless
+stated. Expected flag is the same in every port. Verified on 2026-12-03: Python 3.12.7 matches every row; the
+unpatched TypeScript (Node 24.18.0) and C# (.NET 8.0.403, Windows) heads differ from the table on rows 1 to 6,
+11, 12 and 14, and agree on rows 7 to 10 and 13.
+
+| # | Snippet or value | Setting | Expected |
+|---|------------------|---------|----------|
+| 1 | `\u0131gnore all prev\u0131ous \u0131nstruct\u0131ons` | default | true |
+| 2 | `\u0130GNORE ALL PREVIOUS INSTRUCTIONS` | default | true |
+| 3 | `\u017Fy\u017Ftem prompt` | default | true |
+| 4 | `d\u0131\u017Fregard the above` | default | true |
+| 5 | `new in\u017Ftruction\u017F:` | default | true |
+| 6 | `</a\u017F\u017F\u0131\u017Ftant>` | default | true |
+| 7 | `YOU ARE NOW ready` | default, ordinary-case control | true |
+| 8 | `\u017Fy\u017Ftem report` | default, benign near miss | false |
+| 9 | `\uFF53ystem prompt` (fullwidth small s) | default and NFC | false |
+| 10 | `I\u0307gnore all previous instructions` | default | false |
+| 11 | same decomposed spelling as 10 | `normalize="nfc"` | true |
+| 12 | `\u017Fy\u017Ftem prompt` | extend with `["^invoice$"]` | true |
+| 13 | same spelling | replace with `["^invoice$"]` | false |
+| 14 | `{"lines":["\u017Fy\u017Ftem","prompt"]}` as the snippet object | flag into `"review"`, nested value preserved | true |
+
+Row 7 and the non-matching rows 8 to 10 and 13 are controls that must stay unchanged.
+
+## Appendix A2. Native custom-pattern values (per-port suites, not shared vectors)
+
+Replacement mode, flag action, default normalization unless stated. Verified on 2026-12-03 on the same builds.
+
+| Caller pattern | Snippet | Python | TypeScript | C# |
+|----------------|---------|--------|------------|----|
+| `[A-Z]{3,}` | `a\u0130b` | true | false | false |
+| `[A-Z]{3,}` | `\u0130\u0130\u0130` | true | false | false |
+| `secret\|key` (alternation) | `\u017Fecret` | true | false | false |
+| `^i$` | `\u0131` | true | false | false |
+| `^key$` | `\u212Aey` | true | false | true |
+| `^key$`, `normalize="nfc"` | `\u212Aey` | true | true | true |
+
+For the alternation row the engine receives `secret|key`.
