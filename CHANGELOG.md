@@ -165,7 +165,7 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
 - The shared vectors gain a `stem` case kind (255 word-to-stem pairs in 17
   groups, one per rule and edge: code-point lengths, ignorable characters, case,
   every undoubling letter) and rescore and quarantine cases for `match="stem"` and
-  `normalize` (229 cases in all), identical in all three languages. `stem` itself is not part of the
+  `normalize` (238 cases in all), identical in all three languages. `stem` itself is not part of the
   public API: it is internal in TypeScript and C#, and in Python `contexel.stem`
   is the module.
 
@@ -257,6 +257,14 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
   of the first fuzz domain; C# now repeats Python on all three (Behavior changes, item 12), so the domain
   includes them, and the generator also reaches the stemmer's undoubling guard.
   The domain, the margins it still excludes and why are in ADR-007.
+
+### Added — shared vectors for lone surrogates (ADR-007; tests only, no library change)
+- A lone UTF-16 surrogate could not be carried in `parity/vectors.json`, so no shared case pinned it. Measured
+  first: nine texts holding one, run through `rescore` (three modes) and `quarantine`, gave 72 outputs identical in
+  Python, TypeScript and C#, so nothing needed fixing. The vectors now carry such a string as
+  `{"$utf16": [code units]}` (written by `parity/generate_vectors.py`, read by the Python replay,
+  `ts/test/runner.ts` and `VectorData.cs`; strings without a lone surrogate are unchanged), and nine shared cases
+  pin the verdicts (`*/lone_surrogates_*`). The library is unchanged.
 
 ### Changed — benchmark claims (documentation only)
 - "sub-20 ms import" (PyPI README, home page) is now "about 20 ms": contexel's

@@ -96,6 +96,22 @@ reached by the generator's two-letter roots.
    such as `a` + U+0130 + `b` would surface the retained margin: record it here, do not filter it. `quarantine` is a
    tripwire for crude, verbatim markers, not a security boundary.
 
+**Lone surrogates in the vectors (Slice 9).** `vectors.json` is UTF-8 text, which cannot carry a lone UTF-16
+surrogate, and .NET's JSON reader throws when a string read from a lone-surrogate escape is used, so the envelope
+excluded them (ADR-001 4a, ADR-002 3) and no shared case pinned what the ports do with one. Measured first: nine
+texts holding a lone high or low surrogate, alone, between letters or next to a valid pair, scored by `rescore` in
+the three modes and scanned by `quarantine` with the built-in markers and the patterns `a.b`, `^.$` and `[^a]`
+gave 72 outputs, identical in Python, TypeScript and C#, so there was no divergence to fix. The format gains one
+additive convention so that this stays pinned: a string that holds a lone surrogate is written as
+`{"$utf16": [UTF-16 code units]}`. `parity/generate_vectors.py` writes it (`parity_cases.encode_utf16`), and the
+Python replay, `ts/test/runner.ts` (`decodeUtf16`) and `csharp/Contexel.Tests/VectorData.cs` read it. The key is
+reserved: an object whose only key is `$utf16` is always a wrapper, and one with other keys is data. Strings
+without a lone surrogate, and the 229 earlier cases, keep their form byte for byte. A Python string has no pairs,
+so the encoder refuses a high surrogate directly followed by a low one (TypeScript and C# read that as one
+character): write the character instead. Nine shared cases (`rescore/lone_surrogates_*`,
+`quarantine/lone_surrogates_*`) pin the verdicts. A key cannot hold a lone surrogate, and the fuzz generator does
+not draw them.
+
 **Findings fixed.** The C# case adapter did not pass `truncate_field`'s `suffix` argument (the library did);
 fixed, with three shared cases. A defect of the kind the fuzz is for: with the budget floor of
 `truncate_field` changed from 1 to 0 in either port the shared vectors stayed green and 112 fuzz cases failed.

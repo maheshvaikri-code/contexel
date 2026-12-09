@@ -69,7 +69,10 @@ about letters outside the BMP and U+0130 in §7 are fixed, not recorded.
      audit `reduction` when tokens grow marginally) — same margin as
      ADR-001; the ports agree with each other.
    - Lone surrogates (out of the JSON-safe envelope) advance one unit
-     like Python's per-code-point strings — never a crash.
+     like Python's per-code-point strings — never a crash. Pinned since
+     Slice 9 by nine shared cases (`rescore/lone_surrogates_*`,
+     `quarantine/lone_surrogates_*`), carried in the vectors as
+     `{"$utf16": [...]}` (ADR-007).
    - Unicode normalization (`normalize="nfc"`, ADR-006) uses each runtime's own
      Unicode database, so characters added to Unicode recently may normalize
      differently; vectors use text that is stable across versions. .NET's
