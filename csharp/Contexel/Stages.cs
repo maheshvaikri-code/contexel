@@ -126,14 +126,29 @@ public static class Stages
         });
     }
 
+    // A literal i or s in a marker also matches the letters Python's re.IGNORECASE equates with it:
+    // U+0130 and U+0131 for i, U+017F for s (ADR-007 margin 3). Caller patterns are not changed.
+    private const string LetterI = @"[i\u0130\u0131]";
+    private const string LetterS = @"[s\u017F]";
+    private const string Ignore = $"{LetterI}gnore";
+    private const string Disregard = $"d{LetterI}{LetterS}regard";
+    private const string Previous = $"prev{LetterI}ou{LetterS}";
+    private const string Prior = $"pr{LetterI}or";
+    private const string Earlier = $"earl{LetterI}er";
+    private const string Instructions = $"{LetterI}n{LetterS}truct{LetterI}on{LetterS}";
+    private const string Messages = $"me{LetterS}{LetterS}age{LetterS}";
+    private const string Prompts = $"prompt{LetterS}";
+    private const string SystemWord = $"{LetterS}y{LetterS}tem";
+    private const string Assistant = $"a{LetterS}{LetterS}{LetterI}{LetterS}tant";
+
     internal static readonly string[] InjectionPatterns =
     [
-        @"ignore\s+(?:all\s+|any\s+)?(?:previous|prior|above|earlier)\s+(?:instructions|messages|prompts|context)",
-        @"disregard\s+(?:all\s+|the\s+)?(?:previous|prior|above|earlier)",
+        $@"{Ignore}\s+(?:all\s+|any\s+)?(?:{Previous}|{Prior}|above|{Earlier})\s+(?:{Instructions}|{Messages}|{Prompts}|context)",
+        $@"{Disregard}\s+(?:all\s+|the\s+)?(?:{Previous}|{Prior}|above|{Earlier})",
         @"you\s+are\s+now\s+",
-        @"new\s+instructions\s*:",
-        @"system\s+prompt",
-        @"</?\s*(?:system|assistant|instructions?)\s*>",
+        $@"new\s+{Instructions}\s*:",
+        $@"{SystemWord}\s+prompt",
+        $@"</?\s*(?:{SystemWord}|{Assistant}|{LetterI}n{LetterS}truct{LetterI}on{LetterS}?)\s*>",
     ];
 
     // the built-ins are trusted and compiled together, once; every caller

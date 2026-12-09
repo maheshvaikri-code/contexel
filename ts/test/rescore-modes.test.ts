@@ -316,3 +316,34 @@ for (const [name, pats] of PATTERN_SETS) {
     }
   });
 }
+
+// ---- ADR-007 margin 3: caller patterns keep this engine's own case rules ----
+// The built-in markers name U+0130, U+0131 and U+017F in a class (shared vectors); a caller's own
+// pattern is compiled as written, so Python's wider case equivalence does not reach it.
+
+const DOTTED_I = cp(0x130);
+const DOTLESS_I = cp(0x131);
+const LONG_S = cp(0x17f);
+const KELVIN = cp(0x212a);
+
+function flaggedBy(pattern: string, text: string, options: Record<string, unknown> = {}): boolean {
+  const out = quarantine([{ id: 1, snippet: text }], {
+    patterns: [pattern],
+    replacePatterns: true,
+    action: "flag",
+    ...options,
+  } as never);
+  return out[0].quarantined === true;
+}
+
+test("caller patterns follow the JavaScript case rules, not Python's", () => {
+  assert.strictEqual(flaggedBy("[A-Z]{3,}", "a" + DOTTED_I + "b"), false);
+  assert.strictEqual(flaggedBy("[A-Z]{3,}", DOTTED_I.repeat(3)), false);
+  assert.strictEqual(flaggedBy("secret|key", LONG_S + "ecret"), false);
+  assert.strictEqual(flaggedBy("^i$", DOTLESS_I), false);
+  assert.strictEqual(flaggedBy("^key$", KELVIN + "ey"), false);
+  // NFC turns the Kelvin sign into K, so the verdict then equals Python's
+  assert.strictEqual(flaggedBy("^key$", KELVIN + "ey", { normalize: "nfc" }), true);
+  // naming the Kelvin sign in the pattern gives the same verdict in every port
+  assert.strictEqual(flaggedBy("^[kK" + KELVIN + "]ey$", KELVIN + "ey"), true);
+});
