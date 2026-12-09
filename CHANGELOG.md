@@ -270,8 +270,11 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
 - `docs/performance.md` states what `rescore` costs as the query grows, with measured numbers for all three ports
   on one workload. The work is the number of distinct query terms times the text length in `match="substring"`
   (all ports) and in the `word` mode of Python and TypeScript; C#'s `word` mode and every port's `stem` mode are
-  nearly flat. There is no limit on the number of terms. `tools/rescore_terms_cost.py` and
-  `tools/rescore_terms_cost.mjs` rebuild the measurement on a deterministic workload.
+  nearly flat. From 100 to 2,000 terms the measured time grew about 15 to 24 times in `substring` mode, 9 to 15
+  times in the `word` mode of Python and TypeScript, about 2 times in C#'s `word` mode and 1.5 to 4 times in `stem`
+  mode; the ratios vary between runs, so the page asks the reader to take the shapes, not the seconds. There is no
+  limit on the number of terms. `tools/rescore_terms_cost.py` and `tools/rescore_terms_cost.mjs` rebuild the
+  measurement on a deterministic workload.
 
 ### Changed — benchmark claims (documentation only)
 - "sub-20 ms import" (PyPI README, home page) is now "about 20 ms": contexel's

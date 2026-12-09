@@ -6,24 +6,35 @@ published end-to-end timings are in [`benchmarks/RESULTS.md`](../benchmarks/RESU
 
 ## The cost model
 
-For every record, `rescore` looks for every query term. So the work grows with the number of distinct query
-terms times the length of the text, and with the number of records.
+In `match="substring"` and in the `word` mode of Python and TypeScript, `rescore` looks for every query term in
+every record, so the work grows with the number of distinct query terms times the length of the text, and with
+the number of records. In `match="stem"` and in the `word` mode of C#, it reads each record once and looks each
+word up among the terms, so the terms add little.
 
 - **`match="substring"`** counts each term in each record in all three ports: time grows in step with the number
   of terms.
 - **`match="word"`** grows with the number of terms in Python and TypeScript (the terms are one alternation that
-  the regex engine tries at each position) and hardly at all in C#.
+  the regex engine tries at each word) and hardly at all in C#, which reads each record once and looks each word
+  up.
 - **`match="stem"`** is nearly flat in all three ports: each record is read once, and each word is stemmed and
   looked up.
 
-It is a product, not a blow-up: doubling the terms doubles the substring time, and a query of a few dozen terms
-costs tens of milliseconds for hundreds of records. There is no limit on the number of terms in the API.
+It is a product, not a blow-up: doubling the terms doubles the substring time. In the measurement below, 5 to
+100 terms cost from 3 ms to about 0.18 s for 500 records, depending on mode and port; in `stem` mode the cost is
+mostly fixed (Python about 0.16 to 0.18 s from 5 to 100 terms), because every word of every record is stemmed
+whatever the query. There is no limit on the number of terms in the API.
 
 ## Measured numbers
 
 500 records of about 1.4 KB each (200 words from a 5,000-word vocabulary), one query per column with that many
 distinct terms, median of 5 runs after one warm-up. One Windows 11 development machine; Python 3.12.7, Node
-24.18.0, .NET 8.0.10 (Release build). The seconds depend on the machine; the shapes and ratios are what to read.
+24.18.0, .NET 8.0.10 (Release build). The seconds depend on the machine and vary between runs; the shapes are
+what to read.
+
+The query terms are drawn from the same 5,000-word vocabulary as the record text, so the share of the 100,000
+text words that are query terms grows with the query: 0.09 percent at 5 terms, 2 percent at 100 and 40 percent
+at 2,000 (counted on the generated workload), and recording those hits is part of the time. Every record that
+matches at least two terms also loops once over all the terms to look for proximity, in every mode.
 
 **Python**
 
@@ -49,13 +60,18 @@ distinct terms, median of 5 runs after one warm-up. One Windows 11 development m
 | substring | 0.010 s | 0.025 s | 0.074 s | 0.307 s | 1.135 s |
 | stem | 0.023 s | 0.022 s | 0.026 s | 0.032 s | 0.069 s |
 
-From 100 to 2,000 terms (20 times as many) the substring time grows 15 to 18 times in every port, Python's and
-TypeScript's word time 14 to 15 times, C#'s word time 2 times, and the stem time 2 to 3 times.
+From 100 to 2,000 terms (20 times as many) the substring time grows about 15 to 24 times in every port, the word
+time of Python and TypeScript about 9 to 15 times, C#'s word time about 2 times, and the stem time about 1.5 to 4
+times (Python as low as 1.6, TypeScript as high as 3.7). These ranges cover the table above and repeat runs of the
+same workload, and the ratios move between runs: the TypeScript word time at 100 terms is only about 7 ms, so a
+rounding of 0.0005 s alone moves its ratio between about 13 and 15. The seconds and the ratios come from one
+machine; the shapes are what to read: substring in step with the terms, word in Python and TypeScript growing
+roughly ten-fold or more over this range, and C# word and every stem mode nearly flat.
 
 ## What to do with it
 
-- Keep a query to the terms that matter. Tens of terms are cheap in every mode; thousands make `substring`
-  and Python `word` visibly slower, and Contexel will not stop you.
+- Keep a query to the terms that matter. Up to 100 terms every cell above stays at or under about 0.18 s;
+  thousands make `substring` and Python `word` visibly slower, and Contexel will not stop you.
 - `match="stem"` stays flat as the query grows, but it matches stems (ADR-006), so it gives different results,
   not the same results faster.
 - If the query comes from a user or a model and its size is not under your control, cap it before the call.
