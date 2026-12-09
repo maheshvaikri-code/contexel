@@ -81,12 +81,13 @@ reached by the generator's two-letter roots.
    `s` and no `k`. The TypeScript and C# built-ins now spell every `i` as the class `[i\u0130\u0131]` and every `s` as
    `[s\u017F]`, so all three ports quarantine `ignore all previous instructions` written with U+0131 for every `i`, and
    the other spellings. Shared cases (`quarantine/builtin_*`: 35 cases, among them a lane over every `i` and `s`
-   position of fifteen marker spellings) pin it, and look-alike letters (fullwidth, Cyrillic, `i` + U+0307) stay
-   unmatched. TypeScript and C# therefore drop or flag records they used to keep (an upgrade note says so).
+   position of fifteen marker spellings) pin it, and look-alike letters (fullwidth, Cyrillic, `i` + U+0307, and the Kelvin sign U+212A, which Python folds only to `k`)
+   stay unmatched. TypeScript and C# therefore drop or flag records they used to keep (an upgrade note says so).
    **Retained margin: caller-supplied patterns.** They are compiled as written and follow each engine's case rules,
    so `[A-Z]{3,}` on `a` + U+0130 + `b`, `secret|key` on U+017F + `ecret` and `^i$` on U+0131 are `true` in Python and
-   `false` in TypeScript and C#, and `^key$` on U+212A + `ey` is `true` in Python and C# and `false` in TypeScript (all
-   `true` with `normalize="nfc"`, which turns the Kelvin sign into `K`). These native results are pinned per port
+   `false` in TypeScript and C#, and `^key$` on U+212A + `ey` is `true` in Python and C# and `false` in TypeScript (the Kelvin-sign
+   `^key$` row is `true` in all three ports with `normalize="nfc"`, which turns the Kelvin sign into `K`; NFC leaves
+   U+0130, U+0131 and U+017F alone, so the other rows do not change). These native results are pinned per port
    (`tests/test_quarantine_builtin_letters.py`, `ts/test/rescore-modes.test.ts`,
    `csharp/Contexel.Tests/RescoreModeTests.cs`) and are not shared cases. A caller who needs the same coverage in every
    port names the characters in the pattern. Folding the scanned text instead was rejected: it changes what customer
@@ -98,19 +99,20 @@ reached by the generator's two-letter roots.
 
 **Lone surrogates in the vectors (Slice 9).** `vectors.json` is UTF-8 text, which cannot carry a lone UTF-16
 surrogate, and .NET's JSON reader throws when a string read from a lone-surrogate escape is used, so the envelope
-excluded them (ADR-001 4a, ADR-002 3) and no shared case pinned what the ports do with one. Measured first: nine
+excluded them (ADR-002 item 7) and no shared case pinned what the ports do with one. Measured first: nine
 texts holding a lone high or low surrogate (alone, beside or between letters, or two lone halves in a row), scored
 by `rescore` in the three modes and scanned by `quarantine` with the built-in markers and the patterns `a.b`, `^.$`
-and `[^a]`, gave the same results in Python, TypeScript and C#, so there was no divergence to fix; the nine cases
-below pin those verdicts, together with a valid surrogate pair as a control record. The format gains one
+and `[^a]`, gave the same results in Python, TypeScript and C#, so there was no divergence to fix; nine shared cases
+(`rescore/lone_surrogates_*`, `quarantine/lone_surrogates_*`) pin those verdicts, together with a valid surrogate
+pair as a control record. The format gains one
 additive convention so that this stays pinned: a string that holds a lone surrogate is written as
-`{"$utf16": [UTF-16 code units]}`. `parity/generate_vectors.py` writes it (`parity_cases.encode_utf16`), and the
-Python replay, `ts/test/runner.ts` (`decodeUtf16`) and `csharp/Contexel.Tests/VectorData.cs` read it. The key is
+`{"$utf16": [UTF-16 code units]}`. `parity/generate_vectors.py` writes it (`parity_cases.encode_utf16`), and
+`tests/test_parity_cases.py` (through `parity_cases.decode_utf16`, in its committed-equals-built check),
+`ts/test/runner.ts` (`decodeUtf16`) and `csharp/Contexel.Tests/VectorData.cs` read it. The key is
 reserved: an object whose only key is `$utf16` is always a wrapper, and one with other keys is data. Strings
 without a lone surrogate, and the 229 earlier cases, keep their form byte for byte. A Python string has no pairs,
 so the encoder refuses a high surrogate directly followed by a low one (TypeScript and C# read that as one
-character): write the character instead. Nine shared cases (`rescore/lone_surrogates_*`,
-`quarantine/lone_surrogates_*`) pin the verdicts. A key cannot hold a lone surrogate, and the fuzz generator does
+character): write the character instead. A key cannot hold a lone surrogate, and the fuzz generator does
 not draw them.
 
 **Findings fixed.** The C# case adapter did not pass `truncate_field`'s `suffix` argument (the library did);

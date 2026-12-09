@@ -262,8 +262,8 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
 - A lone UTF-16 surrogate could not be carried in `parity/vectors.json`, so no shared case pinned it. Measured
   first: nine texts holding one, run through `rescore` (three modes) and `quarantine`, gave the same results in
   Python, TypeScript and C#, so nothing needed fixing. The vectors now carry such a string as
-  `{"$utf16": [code units]}` (written by `parity/generate_vectors.py`, read by the Python replay,
-  `ts/test/runner.ts` and `VectorData.cs`; strings without a lone surrogate are unchanged), and nine shared cases
+  `{"$utf16": [code units]}` (written by `parity/generate_vectors.py`, read by `tests/test_parity_cases.py` through
+  `parity_cases.decode_utf16`, by `ts/test/runner.ts` and by `VectorData.cs`; strings without a lone surrogate are unchanged), and nine shared cases
   pin the verdicts (`*/lone_surrogates_*`). The library is unchanged.
 
 ### Added — performance notes for `rescore` (documentation and a measurement script; no library change)

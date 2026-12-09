@@ -63,7 +63,7 @@ Terms used below:
 | 2 | Dependency and supply-chain footprint | Gap | Zero runtime dependencies in all three ports, but no SBOM, no Python lock, npm uses a stored token | [2](#2-dependency-and-supply-chain-footprint) |
 | 3 | Auditability | Ready with caveat | Trace names dropped ids per stage; typed errors with stable codes; limits are documented | [3](#3-auditability) |
 | 4 | Security posture | Gap | No disclosure policy, no independent review; quarantine is documented as not a boundary | [4](#4-security-posture) |
-| 5 | Cross-language parity | Ready with caveat | 238 shared cases and a 20,000-case fuzz pass in all three ports here; margins are documented | [5](#5-cross-language-parity) |
+| 5 | Cross-language parity | Ready with caveat | The 238 shared cases pass in all three ports here, and the 20,000-case fuzz replays clean in the two ports (TypeScript and C#); margins are documented | [5](#5-cross-language-parity) |
 | 6 | Stability and upgrade policy | Gap | Version 0.1.17, marked Alpha; no deprecation or support policy | [6](#6-stability-and-upgrade-policy) |
 | 7 | Performance at large sizes | Ready with caveat | 100,000 records of about 1 KB in about 21 s, time grows in step with the records; one machine, Python only | [7](#7-performance-at-large-sizes) |
 | 8 | Integration surface | Ready with caveat | 22 public names; all five examples run; examples are not run by CI | [8](#8-integration-surface) |

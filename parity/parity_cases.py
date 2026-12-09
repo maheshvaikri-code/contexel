@@ -869,8 +869,9 @@ def _raw_cases() -> List[dict]:
         "</ instructions >", "<instruction>",
     ]
     variants = {"i": [dotless_i, dotted_i], "s": [long_s]}
-    lookalikes = {"i": [chr(0xFF49), chr(0x456), chr(0x26A), "i" + combining_dot],
-                  "s": [fullwidth_s, chr(0x455), chr(0xA731)]}
+    kelvin = chr(0x212A)  # Python folds it only to "k"; a built-in i or s class must not take it
+    lookalikes = {"i": [chr(0xFF49), chr(0x456), chr(0x26A), "i" + combining_dot, kelvin],
+                  "s": [fullwidth_s, chr(0x455), chr(0xA731), kelvin]}
     for n, spelling in enumerate(marker_spellings):
         singles = []
         for k, ch in enumerate(spelling):

@@ -2,7 +2,8 @@
 
 ## Question
 
-Slice 9 widened the six built-in quarantine markers so that a literal `i` or `s` also matches the letters
+Slice 9 widened five of the six built-in quarantine markers (every one that holds a literal `i` or `s`; the
+sixth, `you\s+are\s+now\s+`, has neither and is unchanged) so that a literal `i` or `s` also matches the letters
 that Python's `re.IGNORECASE` treats as equal to it (U+0130 and U+0131 for `i`, U+017F for `s`), by writing
 those letters as small character classes. Does that class form slow the public `quarantine` stage in the
 TypeScript and C# ports?
@@ -134,11 +135,54 @@ readings: TypeScript 1.15 on `long_miss`, C# 1.42 on `ascii_hit`, neither of whi
 is about 20% to 46% faster than the baseline because it now ends the scan early, and `unicode_miss` is up by
 at most about 14% in C# and within noise in TypeScript.
 
+## Dense non-ASCII text
+
+The batches above hold a few non-ASCII letters among ordinary words. A reviewer asked about text made almost
+wholly of the new letters, which the widened classes can now start a match on. This was measured separately.
+
+- **Probe.** One program per port (written for this measurement, not committed) calls the public `quarantine`
+  stage with `action: "flag"` on a single record whose text is one character repeated: U+0130, U+0131, U+017F,
+  or ASCII `i` as the comparison row. Lengths were 1,000,000 and 2,000,000 characters (all in the Basic
+  Multilingual Plane, so also UTF-16 units). Two warm-up calls, then 7 timed calls; the figure is the median.
+- **Rounds.** Baseline (`ce04194`) and candidate each ran 7 times in a fresh process, the side that goes first
+  alternating; the table gives the median of the 7 per-process medians and the candidate over baseline ratio.
+  The candidate is the repository head at the time; its `ts/src` and `csharp/Contexel` are identical to the
+  candidate commit above (an empty `git diff` between the two).
+
+Milliseconds per call, 1,000,000 characters:
+
+| row | TypeScript baseline | TypeScript candidate | ratio | C# baseline | C# candidate | ratio |
+|---|---|---|---|---|---|---|
+| U+0130 repeated | 0.48 | 1.03 | 2.13 | 7.95 | 107.35 | 13.50 |
+| U+0131 repeated | 0.46 | 0.99 | 2.15 | 8.03 | 106.18 | 13.22 |
+| U+017F repeated | 0.47 | 0.98 | 2.11 | 8.00 | 104.63 | 13.07 |
+| ASCII `i` repeated | 0.96 | 0.95 | 0.98 | 73.37 | 73.67 | 1.00 |
+
+At 2,000,000 characters the same rows read, in the same order: TypeScript 0.96, 0.90, 0.94, 1.95 baseline and
+1.98, 1.94, 2.00, 1.98 candidate; C# 15.97, 16.05, 13.59, 148.00 baseline and 211.94, 212.35, 207.83, 149.08
+candidate.
+
+What this shows:
+
+- In C# the ratio for the three non-ASCII rows is large, about 13 to 15 times at both lengths (about 8 to 16 ms
+  before, about 105 to 212 ms after). In TypeScript it is about 2 times, and every figure is under 2.1 milliseconds.
+- The time is linear in the length in the candidate: doubling 1,000,000 to 2,000,000 characters roughly doubled
+  it in every row of both ports (C# U+0130 107.35 to 211.94 ms; TypeScript 1.03 to 1.98 ms).
+- ASCII `i` repeated already cost 73.67 ms in the C# candidate (and 73.37 ms in the baseline), against 104.63 to
+  107.35 ms for the new non-ASCII rows, so the new rows are at most about 1.5 times the ASCII `i` row in the
+  same build. In TypeScript the ASCII `i` row (0.95 ms) is about the same as the new rows (0.98 to 1.03 ms).
+- The expected mechanism is that these letters can now start a marker match, as ASCII `i` always could; it was
+  not confirmed by a profile.
+- These numbers come from one noisy machine. The candidate runs spread widely (for example C# U+0130 101.55 to
+  130.91 ms and TypeScript U+0130 0.97 to 2.14 ms over the 7 runs at 1,000,000 characters), so ratios of about 1.5
+  or less between rows here are not resolved.
+
 ## What this does not show
 
 - Linux and macOS: only one Windows 11 development machine was measured.
 - Other Node and .NET versions: only Node 24.18.0 and .NET SDK 8.0.403 were used.
 - A regex-only microbenchmark: this times the whole public `quarantine` stage on batches of rows, so a small
   change in the regex cost alone is diluted by the rest of the stage and is not isolated here.
+- Mixed real text: the dense rows are one repeated character, which is not a text a user writes.
 - Anything below the noise floor of this machine: differences under about 15% on a single row cannot be
   resolved from these runs.
