@@ -99,9 +99,10 @@ reached by the generator's two-letter roots.
 **Lone surrogates in the vectors (Slice 9).** `vectors.json` is UTF-8 text, which cannot carry a lone UTF-16
 surrogate, and .NET's JSON reader throws when a string read from a lone-surrogate escape is used, so the envelope
 excluded them (ADR-001 4a, ADR-002 3) and no shared case pinned what the ports do with one. Measured first: nine
-texts holding a lone high or low surrogate, alone, between letters or next to a valid pair, scored by `rescore` in
-the three modes and scanned by `quarantine` with the built-in markers and the patterns `a.b`, `^.$` and `[^a]`
-gave 72 outputs, identical in Python, TypeScript and C#, so there was no divergence to fix. The format gains one
+texts holding a lone high or low surrogate (alone, beside or between letters, or two lone halves in a row), scored
+by `rescore` in the three modes and scanned by `quarantine` with the built-in markers and the patterns `a.b`, `^.$`
+and `[^a]`, gave the same results in Python, TypeScript and C#, so there was no divergence to fix; the nine cases
+below pin those verdicts, together with a valid surrogate pair as a control record. The format gains one
 additive convention so that this stays pinned: a string that holds a lone surrogate is written as
 `{"$utf16": [UTF-16 code units]}`. `parity/generate_vectors.py` writes it (`parity_cases.encode_utf16`), and the
 Python replay, `ts/test/runner.ts` (`decodeUtf16`) and `csharp/Contexel.Tests/VectorData.cs` read it. The key is
