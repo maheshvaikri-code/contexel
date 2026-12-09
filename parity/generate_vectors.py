@@ -20,7 +20,7 @@ from contexel import (
     allowlist, dedupe, pipeline, quarantine, rank, rescore, select, stage,
     tokens, trace, trim_to_budget, truncate_field,
 )
-from parity_cases import build_cases
+from parity_cases import build_cases, encode_utf16
 
 FIXTURE = [
     {"path": "src/retry.py", "line": 38, "source": "repo",
@@ -205,7 +205,7 @@ def main() -> None:
     # newline="\n": byte-identical output on every OS, so CI can regenerate
     # and `git diff --exit-code` the committed file.
     with out.open("w", encoding="utf-8", newline="\n") as f:
-        json.dump(vectors, f, indent=2, ensure_ascii=False)
+        json.dump(encode_utf16(vectors), f, indent=2, ensure_ascii=False)
         f.write("\n")
     print(f"wrote {out} ({len(json.dumps(vectors))} bytes)")
 

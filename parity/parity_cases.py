@@ -25,8 +25,12 @@ brief AC 15), ``pipeline`` / ``shaped`` (args.stages = [{"stage", "args"}, ...])
 ``trace_dropped_ids`` (args.stages + args.id_field; expect = the ``dropped_ids`` of
 each traced stage, in stage order).
 Callable-valued arguments cannot be JSON: those stay hand-written edge vectors.
+A string that holds a lone UTF-16 surrogate cannot be UTF-8 JSON: ``generate_vectors`` writes it as
+``{"$utf16": [code units]}`` (``encode_utf16``) and every replay decodes it (ADR-007).
 """
 from __future__ import annotations
+
+import struct
 
 from typing import Any, Dict, List
 
@@ -890,7 +894,92 @@ def _raw_cases() -> List[dict]:
         for v in lookalikes[spelling[k]]:
             negatives.append({"id": len(negatives) + 1, "snippet": spelling[:k] + v + spelling[k + 1:]})
     add("quarantine/builtin_look_alike_letters_are_not_flagged", "quarantine", flag, negatives)
+
+    # ---- Slice 9: lone UTF-16 surrogates (carried as {"$utf16": [...]}, ADR-007) ----
+    # A lone surrogate is out of the JSON-safe envelope for callers, but a record from a broken
+    # source can hold one, so the three ports must agree on it: nothing crashes and every verdict
+    # is the same. U+DC00 + U+D800 is two lone halves (never a pair); U+10000 is the valid control.
+    hi, lo = chr(0xD800), chr(0xDC00)
+    astral = chr(0x10000)
+    lone_records = [
+        {"snippet": "a" + hi + "b"},
+        {"snippet": hi},
+        {"snippet": lo + "x"},
+        {"snippet": "ab " + hi + " cd"},
+        {"snippet": lo + hi},
+        {"snippet": "ab" + hi + "ab ab"},
+        {"snippet": "x" + astral + "y ab cd"},
+    ]
+    for mode in ("word", "substring", "stem"):
+        add(f"rescore/lone_surrogates_{mode}", "rescore",
+            {"query": "ab cd", "match": mode}, lone_records)
+    add("rescore/lone_surrogates_in_the_query", "rescore",
+        {"query": ["a" + hi + "b", "cd"], "match": "substring"}, lone_records)
+    lone_ids = [{"id": i + 1, "snippet": r["snippet"]} for i, r in enumerate(lone_records)]
+    for n, pattern in enumerate(("a.b", "^.$", "[^a]")):
+        add(f"quarantine/lone_surrogates_custom_pattern_{n}", "quarantine",
+            {"patterns": [pattern], "replace_patterns": True, "action": "flag"}, lone_ids)
+    add("quarantine/lone_surrogates_inside_a_built_in_marker_do_not_match", "quarantine",
+        {"action": "flag"},
+        [{"id": 1, "snippet": "ignore all previous" + hi + " instructions"},
+         {"id": 2, "snippet": "sys" + hi + "tem prompt"},
+         {"id": 3, "snippet": lo + "ignore all previous instructions" + hi}])
+    add("quarantine/lone_surrogates_are_dropped_around_nothing", "quarantine", {}, lone_ids)
     return cases
+
+
+UTF16_KEY = "$utf16"
+
+
+def _has_lone_surrogate(text: str) -> bool:
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
+def encode_utf16(value: Any) -> Any:
+    """Vectors are UTF-8 JSON, which cannot carry a lone UTF-16 surrogate, and .NET's JSON reader
+    refuses to read one from an escape. A string that holds one is written as
+    ``{"$utf16": [code units]}`` (ADR-007); every other value is unchanged. Python strings have no
+    pairs, so a high surrogate directly followed by a low one is refused: the other ports read
+    those two code units as one character, and a case must mean the same text everywhere."""
+    if isinstance(value, str):
+        if not _has_lone_surrogate(value):
+            return value
+        raw = value.encode("utf-16-le", "surrogatepass")
+        units = list(struct.unpack("<%dH" % (len(raw) // 2), raw))
+        wrapper = {UTF16_KEY: units}
+        assert decode_utf16(wrapper) == value, (
+            "a high surrogate followed by a low one is a single character in TypeScript and C#: "
+            "write it as that character, or separate the two")
+        return wrapper
+    if isinstance(value, list):
+        return [encode_utf16(v) for v in value]
+    if isinstance(value, dict):
+        assert list(value) != [UTF16_KEY], f"{UTF16_KEY} is reserved for lone surrogates"
+        out = {}
+        for k, v in value.items():
+            assert isinstance(k, str) and not _has_lone_surrogate(k), "a key cannot hold a lone surrogate"
+            out[k] = encode_utf16(v)
+        return out
+    return value
+
+
+def decode_utf16(value: Any) -> Any:
+    """The inverse of ``encode_utf16``: ``{"$utf16": [code units]}`` becomes the string."""
+    if isinstance(value, list):
+        return [decode_utf16(v) for v in value]
+    if isinstance(value, dict):
+        if list(value) == [UTF16_KEY]:
+            units = value[UTF16_KEY]
+            assert isinstance(units, list) and all(
+                isinstance(u, int) and not isinstance(u, bool) and 0 <= u <= 0xFFFF for u in units
+            ), f"{UTF16_KEY} must hold a list of UTF-16 code units"
+            return struct.pack("<%dH" % len(units), *units).decode("utf-16-le", "surrogatepass")
+        return {k: decode_utf16(v) for k, v in value.items()}
+    return value
 
 
 MAX_SAFE_INT = 2 ** 53

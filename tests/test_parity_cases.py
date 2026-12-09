@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(ROOT, "parity"))
 import parity_cases  # noqa: E402
 
 with open(os.path.join(ROOT, "parity", "vectors.json"), encoding="utf-8") as fh:
-    VECTORS = json.load(fh)
+    VECTORS = parity_cases.decode_utf16(json.load(fh))
 
 
 def test_case_count_matches_meta_and_ids_are_unique():
@@ -183,3 +183,36 @@ def test_committed_cases_equal_what_the_case_table_builds_today():
     assert json.dumps(built, sort_keys=True, ensure_ascii=False) == json.dumps(
         VECTORS["cases"], sort_keys=True, ensure_ascii=False), \
         "parity_cases.py changed: run PYTHONPATH=. python parity/generate_vectors.py"
+
+
+def test_the_utf16_wrapper_round_trips_lone_surrogates_and_nothing_else():
+    hi, lo = chr(0xD800), chr(0xDC00)
+    value = {"a": ["x" + hi, {"b": lo + "y"}], "n": 1, "s": "plain", "e": chr(0x10000)}
+    encoded = parity_cases.encode_utf16(value)
+    assert encoded["a"][0] == {"$utf16": [120, 0xD800]}
+    assert encoded["s"] == "plain" and encoded["e"] == chr(0x10000)
+    assert parity_cases.decode_utf16(encoded) == value
+    json.dumps(encoded, ensure_ascii=False).encode("utf-8")  # the encoded form is plain UTF-8 text
+
+
+def test_a_high_surrogate_followed_by_a_low_one_is_refused():
+    with pytest.raises(AssertionError, match="single character"):
+        parity_cases.encode_utf16(chr(0xD800) + chr(0xDC00))
+
+
+def test_the_wrapper_key_is_reserved_and_a_wrapper_is_validated():
+    with pytest.raises(AssertionError, match="reserved"):
+        parity_cases.encode_utf16({"$utf16": [1]})
+    for bad in ({"$utf16": "x"}, {"$utf16": [70000]}, {"$utf16": [True]}, {"$utf16": [-1]}):
+        with pytest.raises(AssertionError, match="code units"):
+            parity_cases.decode_utf16(bad)
+    # an object with other keys is data, not a wrapper
+    assert parity_cases.decode_utf16({"$utf16": [65], "x": 1}) == {"$utf16": [65], "x": 1}
+
+
+def test_the_lone_surrogate_cases_are_committed_in_wrapper_form():
+    text = open(os.path.join(ROOT, "parity", "vectors.json"), encoding="utf-8").read()
+    assert '"$utf16"' in text
+    lone = [c["id"] for c in VECTORS["cases"]
+            if c["id"].startswith(("rescore/lone_surrogates", "quarantine/lone_surrogates"))]
+    assert len(lone) == 9

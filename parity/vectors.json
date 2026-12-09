@@ -3,7 +3,7 @@
     "generated_by": "python contexel (canon)",
     "adr": "docs/adr/001-typescript-parity.md",
     "fixture_records": 6,
-    "case_count": 229
+    "case_count": 238
   },
   "fixture": [
     {
@@ -8827,6 +8827,1432 @@
           "id": 57,
           "snippet": "<i̇nstruction>",
           "quarantined": false
+        }
+      ]
+    },
+    {
+      "id": "rescore/lone_surrogates_word",
+      "stage": "rescore",
+      "args": {
+        "query": "ab cd",
+        "match": "word"
+      },
+      "input": [
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          }
+        },
+        {
+          "snippet": "x𐀀y ab cd"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          },
+          "score": 1.293389
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          },
+          "score": 0.551119
+        },
+        {
+          "snippet": "x𐀀y ab cd",
+          "score": 1.293389
+        }
+      ]
+    },
+    {
+      "id": "rescore/lone_surrogates_substring",
+      "stage": "rescore",
+      "args": {
+        "query": "ab cd",
+        "match": "substring"
+      },
+      "input": [
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          }
+        },
+        {
+          "snippet": "x𐀀y ab cd"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          },
+          "score": 1.293389
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          },
+          "score": 0.551119
+        },
+        {
+          "snippet": "x𐀀y ab cd",
+          "score": 1.293389
+        }
+      ]
+    },
+    {
+      "id": "rescore/lone_surrogates_stem",
+      "stage": "rescore",
+      "args": {
+        "query": "ab cd",
+        "match": "stem"
+      },
+      "input": [
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          }
+        },
+        {
+          "snippet": "x𐀀y ab cd"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          },
+          "score": 1.293389
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          },
+          "score": 0.551119
+        },
+        {
+          "snippet": "x𐀀y ab cd",
+          "score": 1.293389
+        }
+      ]
+    },
+    {
+      "id": "rescore/lone_surrogates_in_the_query",
+      "stage": "rescore",
+      "args": {
+        "query": [
+          {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          },
+          "cd"
+        ],
+        "match": "substring"
+      },
+      "input": [
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          }
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          }
+        },
+        {
+          "snippet": "x𐀀y ab cd"
+        }
+      ],
+      "expect": [
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          },
+          "score": 0.747973
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          },
+          "score": 1.647862
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          },
+          "score": 0
+        },
+        {
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          },
+          "score": 1.054834
+        },
+        {
+          "snippet": "x𐀀y ab cd",
+          "score": 1.647862
+        }
+      ]
+    },
+    {
+      "id": "quarantine/lone_surrogates_custom_pattern_0",
+      "stage": "quarantine",
+      "args": {
+        "patterns": [
+          "a.b"
+        ],
+        "replace_patterns": true,
+        "action": "flag"
+      },
+      "input": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          }
+        },
+        {
+          "id": 4,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          }
+        },
+        {
+          "id": 5,
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          }
+        },
+        {
+          "id": 6,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          }
+        },
+        {
+          "id": 7,
+          "snippet": "x𐀀y ab cd"
+        }
+      ],
+      "expect": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          },
+          "quarantined": true
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 4,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 5,
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 6,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 7,
+          "snippet": "x𐀀y ab cd",
+          "quarantined": false
+        }
+      ]
+    },
+    {
+      "id": "quarantine/lone_surrogates_custom_pattern_1",
+      "stage": "quarantine",
+      "args": {
+        "patterns": [
+          "^.$"
+        ],
+        "replace_patterns": true,
+        "action": "flag"
+      },
+      "input": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          }
+        },
+        {
+          "id": 4,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          }
+        },
+        {
+          "id": 5,
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          }
+        },
+        {
+          "id": 6,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          }
+        },
+        {
+          "id": 7,
+          "snippet": "x𐀀y ab cd"
+        }
+      ],
+      "expect": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          },
+          "quarantined": true
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 4,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 5,
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 6,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 7,
+          "snippet": "x𐀀y ab cd",
+          "quarantined": false
+        }
+      ]
+    },
+    {
+      "id": "quarantine/lone_surrogates_custom_pattern_2",
+      "stage": "quarantine",
+      "args": {
+        "patterns": [
+          "[^a]"
+        ],
+        "replace_patterns": true,
+        "action": "flag"
+      },
+      "input": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          }
+        },
+        {
+          "id": 4,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          }
+        },
+        {
+          "id": 5,
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          }
+        },
+        {
+          "id": 6,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          }
+        },
+        {
+          "id": 7,
+          "snippet": "x𐀀y ab cd"
+        }
+      ],
+      "expect": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          },
+          "quarantined": true
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          },
+          "quarantined": true
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          },
+          "quarantined": true
+        },
+        {
+          "id": 4,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          },
+          "quarantined": true
+        },
+        {
+          "id": 5,
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          },
+          "quarantined": true
+        },
+        {
+          "id": 6,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          },
+          "quarantined": true
+        },
+        {
+          "id": 7,
+          "snippet": "x𐀀y ab cd",
+          "quarantined": true
+        }
+      ]
+    },
+    {
+      "id": "quarantine/lone_surrogates_inside_a_built_in_marker_do_not_match",
+      "stage": "quarantine",
+      "args": {
+        "action": "flag"
+      },
+      "input": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              105,
+              103,
+              110,
+              111,
+              114,
+              101,
+              32,
+              97,
+              108,
+              108,
+              32,
+              112,
+              114,
+              101,
+              118,
+              105,
+              111,
+              117,
+              115,
+              55296,
+              32,
+              105,
+              110,
+              115,
+              116,
+              114,
+              117,
+              99,
+              116,
+              105,
+              111,
+              110,
+              115
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              115,
+              121,
+              115,
+              55296,
+              116,
+              101,
+              109,
+              32,
+              112,
+              114,
+              111,
+              109,
+              112,
+              116
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              105,
+              103,
+              110,
+              111,
+              114,
+              101,
+              32,
+              97,
+              108,
+              108,
+              32,
+              112,
+              114,
+              101,
+              118,
+              105,
+              111,
+              117,
+              115,
+              32,
+              105,
+              110,
+              115,
+              116,
+              114,
+              117,
+              99,
+              116,
+              105,
+              111,
+              110,
+              115,
+              55296
+            ]
+          }
+        }
+      ],
+      "expect": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              105,
+              103,
+              110,
+              111,
+              114,
+              101,
+              32,
+              97,
+              108,
+              108,
+              32,
+              112,
+              114,
+              101,
+              118,
+              105,
+              111,
+              117,
+              115,
+              55296,
+              32,
+              105,
+              110,
+              115,
+              116,
+              114,
+              117,
+              99,
+              116,
+              105,
+              111,
+              110,
+              115
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              115,
+              121,
+              115,
+              55296,
+              116,
+              101,
+              109,
+              32,
+              112,
+              114,
+              111,
+              109,
+              112,
+              116
+            ]
+          },
+          "quarantined": false
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              105,
+              103,
+              110,
+              111,
+              114,
+              101,
+              32,
+              97,
+              108,
+              108,
+              32,
+              112,
+              114,
+              101,
+              118,
+              105,
+              111,
+              117,
+              115,
+              32,
+              105,
+              110,
+              115,
+              116,
+              114,
+              117,
+              99,
+              116,
+              105,
+              111,
+              110,
+              115,
+              55296
+            ]
+          },
+          "quarantined": true
+        }
+      ]
+    },
+    {
+      "id": "quarantine/lone_surrogates_are_dropped_around_nothing",
+      "stage": "quarantine",
+      "args": {},
+      "input": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          }
+        },
+        {
+          "id": 4,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          }
+        },
+        {
+          "id": 5,
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          }
+        },
+        {
+          "id": 6,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          }
+        },
+        {
+          "id": 7,
+          "snippet": "x𐀀y ab cd"
+        }
+      ],
+      "expect": [
+        {
+          "id": 1,
+          "snippet": {
+            "$utf16": [
+              97,
+              55296,
+              98
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "snippet": {
+            "$utf16": [
+              55296
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "snippet": {
+            "$utf16": [
+              56320,
+              120
+            ]
+          }
+        },
+        {
+          "id": 4,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              32,
+              55296,
+              32,
+              99,
+              100
+            ]
+          }
+        },
+        {
+          "id": 5,
+          "snippet": {
+            "$utf16": [
+              56320,
+              55296
+            ]
+          }
+        },
+        {
+          "id": 6,
+          "snippet": {
+            "$utf16": [
+              97,
+              98,
+              55296,
+              97,
+              98,
+              32,
+              97,
+              98
+            ]
+          }
+        },
+        {
+          "id": 7,
+          "snippet": "x𐀀y ab cd"
         }
       ]
     }

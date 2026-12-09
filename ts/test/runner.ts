@@ -29,6 +29,27 @@ import {
   type StageFn,
 } from "../src/index.js";
 
+/** Vectors are UTF-8 JSON, which cannot carry a lone UTF-16 surrogate, so the generator writes a string
+ * that holds one as `{"$utf16": [code units]}` (ADR-007). Turn every such object, at any depth, back into
+ * the string; everything else is returned unchanged. */
+export const UTF16_KEY = "$utf16";
+export function decodeUtf16(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(decodeUtf16);
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length === 1 && entries[0][0] === UTF16_KEY) {
+      const units = entries[0][1];
+      assert.ok(
+        Array.isArray(units) && units.every((u) => Number.isInteger(u) && u >= 0 && u <= 0xffff),
+        `${UTF16_KEY} must hold a list of UTF-16 code units`
+      );
+      return (units as number[]).map((u) => String.fromCharCode(u)).join("");
+    }
+    return Object.fromEntries(entries.map(([k, v]) => [k, decodeUtf16(v)]));
+  }
+  return value;
+}
+
 export type Args = Record<string, unknown>;
 export interface Spec {
   stage: string;

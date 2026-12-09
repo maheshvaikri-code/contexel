@@ -28,6 +28,24 @@ public static class VectorData
         return (Rec)Convert(doc.RootElement)!;
     }
 
+    /// <summary>Vectors are UTF-8 JSON, which cannot carry a lone UTF-16 surrogate, so the generator writes a
+    /// string that holds one as <c>{"$utf16": [code units]}</c> (ADR-007). Returns that string, or null when
+    /// the object is anything else.</summary>
+    private static string? DecodeUtf16(JsonElement e)
+    {
+        var props = e.EnumerateObject().ToList();
+        if (props.Count != 1 || props[0].Name != "$utf16") return null;
+        if (props[0].Value.ValueKind != JsonValueKind.Array)
+            throw new FormatException("$utf16 must hold a list of UTF-16 code units");
+        return string.Concat(props[0].Value.EnumerateArray().Select(u =>
+        {
+            var unit = u.ValueKind == JsonValueKind.Number ? u.GetInt64() : -1;
+            if (unit is < 0 or > 0xFFFF)
+                throw new FormatException("$utf16 must hold a list of UTF-16 code units");
+            return ((char)unit).ToString();
+        }));
+    }
+
     public static object? Convert(JsonElement e) => e.ValueKind switch
     {
         JsonValueKind.Null => null,
@@ -39,7 +57,7 @@ public static class VectorData
                 ? e.GetDouble()
                 : (object)e.GetInt64(),
         JsonValueKind.Array => e.EnumerateArray().Select(Convert).ToList(),
-        JsonValueKind.Object => e.EnumerateObject()
+        JsonValueKind.Object => (object?)DecodeUtf16(e) ?? e.EnumerateObject()
             .ToDictionary(p => p.Name, p => Convert(p.Value)),
         _ => throw new NotSupportedException(e.ValueKind.ToString()),
     };
