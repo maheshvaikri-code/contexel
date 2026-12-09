@@ -266,6 +266,13 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
   `ts/test/runner.ts` and `VectorData.cs`; strings without a lone surrogate are unchanged), and nine shared cases
   pin the verdicts (`*/lone_surrogates_*`). The library is unchanged.
 
+### Added — performance notes for `rescore` (documentation and a measurement script; no library change)
+- `docs/performance.md` states what `rescore` costs as the query grows, with measured numbers for all three ports
+  on one workload. The work is the number of distinct query terms times the text length in `match="substring"`
+  (all ports) and in the `word` mode of Python and TypeScript; C#'s `word` mode and every port's `stem` mode are
+  nearly flat. There is no limit on the number of terms. `tools/rescore_terms_cost.py` and
+  `tools/rescore_terms_cost.mjs` rebuild the measurement on a deterministic workload.
+
 ### Changed — benchmark claims (documentation only)
 - "sub-20 ms import" (PyPI README, home page) is now "about 20 ms": contexel's
   import measured between 19.3 and 20.8 ms across runs, so "sub-20" held only on
