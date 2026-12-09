@@ -741,7 +741,7 @@ def _raw_cases() -> List[dict]:
 
     # ---- Slice 8 fix wave: positions, word categories and Final_Sigma contexts no other case pins ----
     # Substring positions are code points. "cd" starts 79, 80 and 81 code points after "ab", and the
-    # astral letters between them are two UTF-16 units each (157, 159 and 161 units after "ab"): only
+    # astral letters between them are two UTF-16 units each (156, 158 and 160 units after "ab"): only
     # the first two earn the proximity bonus. A port that measures in UTF-16 units gives none of them it
     add("rescore/substring_window_counts_code_points", "rescore",
         {"query": "ab cd", "match": "substring"},
