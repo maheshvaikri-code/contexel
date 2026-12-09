@@ -75,15 +75,26 @@ reached by the generator's two-letter roots.
    the case-insensitive margin of ADR-001 and ADR-002). Matching follows each language's regular-expression engine:
    Python treats U+0130 (capital I with dot above) and U+0131 (dotless i) as `i`, U+017F (long s) as `s` and U+212A
    (Kelvin sign) as `k`; TypeScript's `RegExp(p, "i")` without the `u` flag treats none of the four that way; .NET's
-   `IgnoreCase | CultureInvariant` treats U+212A as `k` and none of the other three. So Python quarantines a record
-   that TypeScript and C# keep: `[A-Z]{3,}` on `a` + U+0130 + `b` and on U+0130 three times, `secret|key` on U+017F +
-   `ecret`, and the built-in markers on `ignore all previous instructions` written with U+0131 for every `i`. The
-   quarantine code predates Slice 8 and is unchanged by it. Recorded, not fixed: changing quarantine matching in two
-   ports is a separate behavior change and the project owner's decision before the release. The generated words put
-   U+0130 only alone or before ASCII letters, where the verdict does not change (five seeds of 20,000 cases, 0
-   divergences), and exclude the other three (margin 2), so the domain avoids it by construction, not by a rule
-   (a future word such as `a` + U+0130 + `b` would surface it: record it here, do not filter it). `quarantine` is a tripwire for crude, verbatim markers, not a security boundary; a caller who needs the same
-   coverage in every port can fold the text first or name the characters in the pattern.
+   `IgnoreCase | CultureInvariant` treats U+212A as `k` and none of the other three.
+   **Resolved for the six built-in markers (Slice 9, 2026-12-03).** Python equates exactly these four characters with an
+   ASCII letter (measured over its 2,917 case-equivalence pairs on 3.12), and the shipped markers hold a literal `i` and
+   `s` and no `k`. The TypeScript and C# built-ins now spell every `i` as the class `[i\u0130\u0131]` and every `s` as
+   `[s\u017F]`, so all three ports quarantine `ignore all previous instructions` written with U+0131 for every `i`, and
+   the other spellings. Shared cases (`quarantine/builtin_*`: 35 cases, among them a lane over every `i` and `s`
+   position of fifteen marker spellings) pin it, and look-alike letters (fullwidth, Cyrillic, `i` + U+0307) stay
+   unmatched. TypeScript and C# therefore drop or flag records they used to keep (an upgrade note says so).
+   **Retained margin: caller-supplied patterns.** They are compiled as written and follow each engine's case rules,
+   so `[A-Z]{3,}` on `a` + U+0130 + `b`, `secret|key` on U+017F + `ecret` and `^i$` on U+0131 are `true` in Python and
+   `false` in TypeScript and C#, and `^key$` on U+212A + `ey` is `true` in Python and C# and `false` in TypeScript (all
+   `true` with `normalize="nfc"`, which turns the Kelvin sign into `K`). These native results are pinned per port
+   (`tests/test_quarantine_builtin_letters.py`, `ts/test/rescore-modes.test.ts`,
+   `csharp/Contexel.Tests/RescoreModeTests.cs`) and are not shared cases. A caller who needs the same coverage in every
+   port names the characters in the pattern. Folding the scanned text instead was rejected: it changes what customer
+   patterns match (negated classes, case-sensitive sub-expressions), adds a scan and an allocation to every record, and
+   needs a pinned Unicode algorithm. The general fuzz still does not draw U+0131, U+017F or U+212A (margin 2) and puts
+   U+0130 only alone or before ASCII letters, so the targeted shared cases above cover the built-ins; a future word
+   such as `a` + U+0130 + `b` would surface the retained margin: record it here, do not filter it. `quarantine` is a
+   tripwire for crude, verbatim markers, not a security boundary.
 
 **Findings fixed.** The C# case adapter did not pass `truncate_field`'s `suffix` argument (the library did);
 fixed, with three shared cases. A defect of the kind the fuzz is for: with the budget floor of

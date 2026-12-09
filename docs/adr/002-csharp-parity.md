@@ -54,7 +54,10 @@ about letters outside the BMP and U+0130 in §7 are fixed, not recorded.
    - Case-insensitive matching: `RegexOptions.IgnoreCase |
      CultureInvariant` uses .NET simple case folding; like JS (ADR-001),
      some non-ASCII folds Python catches (`ſ` → `s`) are missed. ASCII
-     identical; margin stated, vectors are ASCII.
+     identical; margin stated, vectors are ASCII except the Slice 9 built-in
+     marker cases. **Fixed for the six built-in markers in Slice 9** (the C#
+     built-ins name U+0130, U+0131 and U+017F in a class, ADR-007 margin 3);
+     caller-supplied patterns keep the margin.
    - Exotic `repr()` escapes beyond Latin-1 inside nested containers —
      same margin as TS.
    - Pipeline fingerprints remain language-local in v1.
