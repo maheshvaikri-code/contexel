@@ -18,12 +18,15 @@ answer a question, the page says so.
   only read, not run.
 - **Verdict key.** *Ready*: the requirement is met and evidenced. *Ready with caveat*: met, and the caveat is
   named. *Gap*: not met; the cost to close it is given. *Unknown*: not verified; the page says what would
-  verify it. A statement in a README counts as evidence that the project makes a claim, not that the code
+  verify it. Gap sizes: S (hours), M (days), L (weeks or an outside party); they are this assessment's
+  estimates. A statement in a README counts as evidence that the project makes a claim, not that the code
   behaves that way.
 - **Evidence rules.** Every statement about Contexel cites its evidence in the same sentence or the next. A
   number quoted from a committed document says which document and that it was not re-run here.
 - **What was not done.** No independent audit, no CI run (there was no network), no run on Linux or macOS, no
-  load test beyond the probes below, and no check of the package registries. See
+  load test beyond the probes below, and no check of the package registries. Only Python 3.12 and Node 24 ran
+  here, while the CI workflow targets Python 3.9 to 3.13 (`.github/workflows/ci.yml` lines 20 to 28) and
+  Node 22 (`ci.yml` line 90). See
   [What this page does not claim](#what-this-page-does-not-claim).
 
 Terms used below:
@@ -35,8 +38,10 @@ Terms used below:
   a fixed seed, the Python canon computes the expected output, and the TypeScript and C# suites replay them.
 - **Fingerprint**: a short hash of a pipeline's stages and their arguments. Two pipelines built with the same
   settings get the same fingerprint, so an audit record can name the policy that produced it.
-- **Quarantine**: the `quarantine` stage. It drops or flags records whose text contains one of six built-in
-  prompt-injection phrases (for example "ignore all previous instructions") or a caller's own regex.
+- **Quarantine**: the `quarantine` stage. It drops or flags records whose text matches one of six built-in
+  regular-expression patterns or a caller's own regex. Five of the built-in patterns match prompt-injection
+  phrases (for example "ignore all previous instructions") and one matches `<system>`-style tags
+  (`contexel/stages.py` lines 176 to 184).
 - **Trace**: a recorder that, while active, notes for each stage how many records went in and out, the token
   counts, and which record ids were dropped.
 - **Strict mode**: an opt-in switch that makes a stage raise a typed error on malformed input instead of
@@ -44,13 +49,18 @@ Terms used below:
 - **ADR**: an architecture decision record, one file per decision in `docs/adr/`.
 - **CI**: continuous integration, here the GitHub Actions workflows in `.github/workflows/`.
 - **MCP**: the Model Context Protocol, a way to expose tools to a model.
+- **SBOM**: a software bill of materials, a machine-readable list of the components in a release. CycloneDX and
+  SPDX are two common SBOM file formats.
+- **OIDC**: OpenID Connect. Here it means a CI job proves its identity to a package registry with a
+  short-lived token instead of a stored password or key.
+- **SHA pin**: referring to a GitHub Action by the full commit hash (SHA) of its code instead of a movable tag.
 
 ## Scorecard
 
 | # | Dimension | Verdict | One-line reason | Section |
 |---|---|---|---|---|
 | 1 | Determinism and reproducibility | Ready with caveat | Same output across hash seeds and from a seed; fingerprints are per language | [1](#1-determinism-and-reproducibility) |
-| 2 | Dependency and supply-chain footprint | Ready with caveat | Zero runtime dependencies in all three ports; no SBOM, no update bot | [2](#2-dependency-and-supply-chain-footprint) |
+| 2 | Dependency and supply-chain footprint | Gap | Zero runtime dependencies in all three ports, but no SBOM, no Python lock, npm uses a stored token | [2](#2-dependency-and-supply-chain-footprint) |
 | 3 | Auditability | Ready with caveat | Trace names dropped ids per stage; typed errors with stable codes; limits are documented | [3](#3-auditability) |
 | 4 | Security posture | Gap | No disclosure policy, no independent review; quarantine is documented as not a boundary | [4](#4-security-posture) |
 | 5 | Cross-language parity | Ready with caveat | 238 shared cases and a 20,000-case fuzz pass in all three ports here; margins are documented | [5](#5-cross-language-parity) |
@@ -58,9 +68,9 @@ Terms used below:
 | 7 | Performance at large sizes | Ready with caveat | 100,000 records of about 1 KB in about 21 s, time grows in step with the records; one machine, Python only | [7](#7-performance-at-large-sizes) |
 | 8 | Integration surface | Ready with caveat | 22 public names; all five examples run; examples are not run by CI | [8](#8-integration-surface) |
 | 9 | Operability and support | Gap | One author in the history; no support statement, contribution guide or issue templates | [9](#9-operability-and-support) |
-| 10 | Compliance-relevant properties | Ready with caveat | No network and no file writes in a pipeline run; the optional tiktoken extra downloads files | [10](#10-compliance-relevant-properties) |
+| 10 | Compliance-relevant properties | Ready with caveat | No network use and no file opened for writing in a Python pipeline run; searches of all three ports' source found no file or network API; the optional tiktoken extra downloads files | [10](#10-compliance-relevant-properties) |
 
-Counts: Ready 0, Ready with caveat 7, Gap 3, Unknown 0.
+Counts: Ready 0, Ready with caveat 6, Gap 4, Unknown 0.
 
 ## The ten dimensions
 
@@ -98,7 +108,7 @@ and can a test corpus be rebuilt exactly?
 ### 2. Dependency and supply-chain footprint
 
 **What an enterprise reviewer asks.** What does adopting it pull in? Can a release be traced to its source?
-Is there an SBOM (software bill of materials)? What is the licence?
+Is there an SBOM? What is the licence?
 
 **What the repository shows.**
 
@@ -122,17 +132,18 @@ Is there an SBOM (software bill of materials)? What is the licence?
 - No SBOM: searching the YAML, Markdown, TOML and JSON files for "sbom", "cyclonedx" or "spdx" found nothing.
 - No dependency-update bot: `.github/dependabot.yml` does not exist (`ls` reports "No such file").
 
-**Verdict: Ready with caveat.** The runtime footprint is zero in all three ports, which is the main
-supply-chain question. If your policy requires an SBOM with every release, read this dimension as a Gap.
+**Verdict: Gap.** The strength is the runtime footprint: zero dependencies in all three ports. Of the five
+things this dimension covers, runtime dependencies and the licence are met; lockfiles are partly met
+(TypeScript only); release provenance is partly met (PyPI and NuGet use OIDC, npm uses a stored token, and no
+release was checked for attestations); the SBOM is not met.
 
-**Caveats and the cost to close them.** No SBOM (small: one CI step in `release.yml` that writes a CycloneDX or
-SPDX file and attaches it to the release; it adds a CI tool, which needs the project's dependency review). No
-dependency-update bot for the pinned action SHAs (small: one `.github/dependabot.yml`). Python tooling is not
-locked (medium: a lock or hash-pinned requirements for CI and release). npm uses a stored token (small to
-medium: switch npm to OIDC publishing as the other two registries do; it needs a change in the npm package's
-settings, the owner's decision).
-Whether a past release actually carried attestations was not checked: it needs the registries, and there was
-no network.
+**Gap and the cost to close it.** No SBOM (S to M: one CI step in `release.yml` that writes a CycloneDX or SPDX
+file and attaches it to the release; it adds a CI tool, which needs the project's dependency review). Python
+tooling is not locked (M: a lock or hash-pinned requirements for CI and release). npm uses a stored token (S to
+M: switch npm to OIDC publishing as the other two registries do; it needs a change in the npm package's
+settings, the owner's decision). No dependency-update bot for the pinned action SHAs (S: one
+`.github/dependabot.yml`). Whether a past release actually carried attestations was not checked: it needs the
+registries, and there was no network.
 
 ### 3. Auditability
 
@@ -162,9 +173,11 @@ which policy was in force? Do errors have stable identifiers?
   built-in stages do neither (ADR-008, "Per-language scope", Trace bullet).
 - Fingerprints are per language (see dimension 1).
 - Outside strict mode, malformed input is not always a typed error. Here, `rank` on the list `[1]` raised a
-  plain `TypeError: argument of type 'int' is not iterable`. The README states lenient handling as the
-  default and documents a similar raw error for `allowlist` (`README.md` lines 485 and 653 to 656), but not
-  for `rank`. Use `pipeline(..., strict=True)` where audit records matter.
+  plain `TypeError: argument of type 'int' is not iterable`. This is by design: ADR-003 decides that
+  "data-shape errors raise only in an opt-in strict mode for legacy stages" (ADR-003, "Decision", lines 18 to
+  20). The README states lenient handling as the default and documents the raw error for `allowlist`
+  (`README.md` lines 485 and 653 to 656), but does not name it for `rank`; that is a documentation gap, not a
+  defect. Use `pipeline(..., strict=True)` where audit records matter.
 - An active trace costs time: 166.5 ms without and 436.0 ms with tracing on 10,000 records, 2.62 times
   (`benchmarks/RESULTS.md` section 3; not re-run here).
 
@@ -186,8 +199,9 @@ What does the injection filter claim, and what does it not?
   Slice 8 "Ship veto: NONE" (line 11).
 - These reviews were part of the project's own process, not independent audits. Each file names its author as
   the project's "Security Reviewer" role (for example `...-s7-security-review.md` line 5), and the plan records
-  Slices 7 and 8 as "subagent-driven" (`docs/plans/foundation-hardening.md` lines 131 and 135). No file records
-  a third-party audit.
+  Slices 7 and 8 as "subagent-driven" (`docs/plans/foundation-hardening.md` lines 131 and 135). The Slice 2
+  review calls its reviewers "independent" (line 6); in this project that means fresh-context reviewers
+  inside its own process, not an outside party. No file records a third-party audit.
 - No security review of the current slice (Slice 9) is on file yet; `docs/reviews` has no Slice 9 file. Slice 9
   changed what the TypeScript and C# `quarantine` stages drop (`CHANGELOG.md`, "Upgrade notes", TypeScript and
   C# paragraph).
@@ -204,9 +218,9 @@ What does the injection filter claim, and what does it not?
 
 **Verdict: Gap.**
 
-**Gap and the cost to close it.** A `SECURITY.md` with a reporting address and a response target (small, a
-policy decision by the owner). An independent security review of the library and the release workflow (large,
-an external service, paid; the owner decides). A code-scanning workflow (small; it adds a third-party action).
+**Gap and the cost to close it.** A `SECURITY.md` with a reporting address and a response target (S, a
+policy decision by the owner). An independent security review of the library and the release workflow (L,
+an external service, paid; the owner decides). A code-scanning workflow (S; it adds a third-party action).
 None of these closes the design limit: `quarantine` is a tripwire, so an adopter still needs its own
 prompt-injection controls, such as provenance gating with `allowlist` (`README.md` line 46).
 
@@ -225,13 +239,12 @@ On which operating systems is that tested?
     `every fuzz case matches the Python canon (seed 20261126)`.
   - C#: `Passed!  - Failed: 0, Passed: 702, Skipped: 0, Total: 702`.
 - `.github/workflows/ci.yml` defines the TypeScript and C# parity jobs on Ubuntu, Windows and macOS
-  (lines 73 and 108), and Python tests on 3.10 to 3.13 on Ubuntu plus 3.9 and 3.13 on Windows and macOS
-  (lines 19 to 28). With the one `hygiene` job (line 45) that is 16 jobs: 9 Python test jobs, 1 hygiene job
-  and 3 for each port. A parity job regenerates the vectors and fails if the committed file differs
-  (lines 83 to 84).
-- Whether those CI jobs pass at this commit is not verified here. The plan records that all 16 jobs passed at
-  the earlier commit `00a63dd` (`docs/plans/foundation-hardening.md` line 135); that is evidence for that
-  commit only, and it was not checked here.
+  (lines 73 and 108), and Python tests on 3.10 to 3.13 on Ubuntu (lines 19 and 20), 3.9 on Ubuntu 24.04
+  (line 24), and 3.9 and 3.13 on Windows and macOS (lines 25 to 28). With the one `hygiene` job (line 45)
+  that is 16 jobs: 9 Python test jobs, 1 hygiene job and 3 for each port. A parity job regenerates the
+  vectors and fails if the committed file differs (lines 83 to 84).
+- Whether those CI jobs pass at this commit is not verified here. A recorded run of the workflow on this
+  commit would verify it.
 - The documented margins (inputs where the ports may differ): ADR-001 item 4 (TypeScript: integer-valued
   floats, exotic `repr` escapes, word classes at the Unicode edge, `rank` on lists, `-0`); ADR-002 item 7 (C#);
   ADR-007 margin 2 (characters the fuzz does not draw) and margin 3 (a caller's own `quarantine` patterns
@@ -255,18 +268,21 @@ version supported?
   first (lines 9 to 56). Upgrading from 0.1.17 changes errors, fingerprints, audit counts and some
   `quarantine` verdicts.
 - `CHANGELOG.md` line 5 says "every commit bumps the version", but 168 commits since `v0.1.17`
-  (`git log --oneline v0.1.17..HEAD | wc -l`) left the version at 0.1.17. The stated rule and the practice
+  (`git log --oneline v0.1.17..afa57b1 | wc -l`) left the version at 0.1.17. The stated rule and the practice
   differ.
 - No deprecation policy: `grep -rn -i "deprecat" README.md CHANGELOG.md docs/adr` printed nothing. No support
   window or long-term-support statement was found.
 - One part is frozen by decision: `match="stem"` uses a frozen rule set, and improvements must ship under a
-  new mode name (ADR-006, "Decision", lines 15 to 18).
+  new mode name (ADR-006, "Decision", lines 15 to 18). The freeze starts "from the first release" (ADR-006
+  line 115), and `match="stem"` is still unreleased: it is listed under `[Unreleased]` ("New, opt-in",
+  `CHANGELOG.md` line 55), and the `v0.1.17` tag has no `contexel/stem.py` (`git show v0.1.17:contexel/stem.py`
+  fails). So it is not frozen in any shipped version yet.
 
 **Verdict: Gap.**
 
 **Gap and the cost to close it.** A written versioning, deprecation and support-window policy, and a fix to
-`CHANGELOG.md` line 5 (small; a policy decision by the owner). A 1.0 release with that policy behind it
-(medium; it depends on the owner's release decision and on the unreleased changes shipping first).
+`CHANGELOG.md` line 5 (S; a policy decision by the owner). A 1.0 release with that policy behind it
+(M; it depends on the owner's release decision and on the unreleased changes shipping first).
 
 ### 7. Performance at large sizes
 
@@ -322,12 +338,14 @@ framework?
   three README sections and compares the printed output (lines 1 to 4 and 17 to 19). The TypeScript and C#
   suites do the same for their own READMEs (`ts/test/docs.test.ts` lines 1 to 6,
   `csharp/Contexel.Tests/DocExampleTests.cs` doc comment); both suites passed here (dimension 5).
-- No test or workflow runs the scripts in `examples/`: `grep -rln "examples[/.]" tests` found only a compiled
-  cache file.
+- No test or workflow runs the scripts in `examples/`: `grep -rn "examples/" .github/workflows tests Makefile`
+  (YAML, Python and the Makefile) printed nothing.
+- `examples/framework_adapter.py` uses a local stand-in `Document` class (line 18, commented "stand-in for
+  langchain_core.documents.Document"), not the LangChain package, so no framework package was exercised.
 
 **Verdict: Ready with caveat.** Caveats: the examples are Python only and are not checked by CI; other README
-sections are not executed by tests; no example targets a specific agent framework beyond the generic adapter
-and the MCP pattern.
+sections are not executed by tests; the framework example uses a stand-in class, and the MCP example does not
+start a server.
 
 ### 9. Operability and support
 
@@ -336,9 +354,9 @@ commitment?
 
 **What the repository shows.**
 
-- One author in the history: `git shortlog -sn --no-merges HEAD` prints one line, 193 commits. The history
-  starts on 2026-07-26 (`git log --reverse --format=%cs | head -1`). (The count uses `HEAD` only; other local
-  branches were not counted.)
+- One author in the history: `git shortlog -sn --no-merges afa57b1` prints one line, 193 commits. The history
+  starts on 2026-07-26 (`git log --reverse --format=%cs afa57b1 | head -1`). (The count covers the history of
+  `afa57b1` only; other local branches were not counted.)
 - No contribution guide, code of conduct or issue templates: `ls CONTRIBUTING.md CODE_OF_CONDUCT.md
   .github/ISSUE_TEMPLATE` reports "No such file" for each.
 - No support or service-level statement: `grep -n -i -E "support|sla|maintain" README.md` finds two lines,
@@ -350,8 +368,8 @@ commitment?
 **Verdict: Gap.**
 
 **Gap and the cost to close it.** A support statement saying what response, if any, an adopter can expect
-(small; a policy decision by the owner). `CONTRIBUTING.md` and issue templates (small). A second maintainer
-with review and release rights (large; organisational, the owner decides). Until then, an adopter carries the
+(S; a policy decision by the owner). `CONTRIBUTING.md` and issue templates (S). A second maintainer
+with review and release rights (L; organisational, the owner decides). Until then, an adopter carries the
 single-maintainer risk, and should plan to fork or vendor the code if needed; the licence grants the rights
 to "use, copy, modify, merge, publish, distribute" (`LICENSE` lines 5 to 8).
 
@@ -367,7 +385,23 @@ contents?
   200 records under a trace. It finished and printed `records out: 16 | audit stages: 6` and
   `files opened for writing: []`. A socket call would have raised and stopped the script; the library has no
   `except Exception` or bare `except` that could hide it (`grep -rn -E "except( Exception| BaseException|:)"
-  contexel` printed nothing).
+  contexel` printed nothing). The probe watches only the built-in `open`; a write through another API would
+  not show in its list, so the next three searches cover the rest.
+- No file, operating-system or network module is imported by the Python package:
+  `grep -rn -E "^\s*(import|from)\s+(os|io|sys|pathlib|tempfile|shutil|socket|ssl|subprocess|urllib|http|logging|requests)\b" contexel --include=*.py`
+  printed nothing, and neither did `grep -rn -E "open\(|\.write\(" contexel --include=*.py`. Its only import
+  outside the standard library is tiktoken, inside the opt-in tokenizer function (`contexel/tokens.py`
+  line 108).
+- TypeScript imports only its own modules and `node:async_hooks` and `node:crypto` (a listing of the
+  `from "..."` clauses in `ts/src`); a search of `ts/src` for `fs`, `net`, `http`, `https`, `child_process`,
+  `dgram`, `tls` and `os` imports, `require(`, `import(`, `process.`, `fetch`, `XMLHttpRequest`, `WebSocket`
+  and `console.` printed nothing.
+- C# uses only `System.Collections`, `System.Globalization`, `System.Security.Cryptography`, `System.Text` and
+  `System.Text.RegularExpressions` (a listing of the `using` lines in `csharp/Contexel/*.cs`). The project
+  enables implicit usings (`Contexel.csproj` line 7), which make `System.IO` and `System.Net.Http` names
+  available, so the search was for the calls themselves: `System.IO`, `System.Net`, `File.`, `Directory.`,
+  `Process.Start`, `HttpClient`, `Socket`, `Stream`, `WebRequest`, `Environment.` and `Console.` in
+  `csharp/Contexel` (generated `obj/` files excluded) printed nothing.
 - No network code in the library source of any port: `grep -rn -E "import socket|urllib|requests|http\.client|fetch\(|HttpClient" contexel ts/src csharp/Contexel`
   printed nothing.
 - No logging: `grep -rn -E "logging|print\(" contexel` found no logging call. Its only hits in source files
@@ -376,47 +410,58 @@ contents?
 - The optional `accurate` extra installs tiktoken (`pyproject.toml` line 29). The installed tiktoken 0.8.0
   downloads its encoding files over HTTPS on first use and caches them (`tiktoken/load.py` lines 10 to 39 of
   that package). The README does not say this (`README.md` lines 196, 237 and 291).
-- The `benchmarks` extra downloads a dataset on first run (`README.md` line 90). It is not part of the library.
+- The `benchmarks` extra is an install target (`pyproject.toml` lines 34 to 42). Running the comparison
+  benchmark (`python -m benchmarks.competitors`) downloads a dataset on its first run (`README.md` lines 88 to
+  91; `benchmarks/fetch_dataset.py` lines 153 to 158). The benchmarks are not part of the library or the wheel.
 - Licence: MIT (`LICENSE`).
 
-**Verdict: Ready with caveat.** Caveats: the probe covered Python only; TypeScript and C# were checked by
-searching the source, not by running under a network block. With tiktoken, pre-load its cache (it reads the
+**Verdict: Ready with caveat.** Caveats: the probe covered Python only and watched only `open`; the other
+write paths and the TypeScript and C# ports were checked by searching the source, not by running under a
+network or file-system block. With tiktoken, pre-load its cache (it reads the
 `TIKTOKEN_CACHE_DIR` variable, `tiktoken/load.py` line 36) or expect one download per encoding. This page
 makes no statement about any specific regulation.
 
 ## Ranked gaps
 
-Most adoption-blocking first; within a level, the cheapest first. Size: S (hours), M (days), L (weeks or an
-outside party). The sizes are this assessment's estimates. The two large gaps at the end (15 and 16) can block
-some adopters outright, whatever is done about the rest.
+Two levels; sizes as in the verdict key.
 
-1. **No vulnerability disclosure policy** (dimension 4). Add `SECURITY.md`. S, policy decision, the owner.
-2. **No support statement** (dimension 9). Say in the README what response an adopter can expect, even if it
+**Level 1: gaps that can block some adopters outright, whatever is done about the rest.** Ordered cheapest
+first; both are size L.
+
+1. **No independent security audit** (dimension 4). L, external paid service, the owner.
+2. **Single maintainer** (dimension 9). A second maintainer with review and release rights. L,
+   organisational, the owner.
+
+**Level 2: hygiene gaps, cheapest first** (within one size, the one an adopter's review is most likely to stop
+on comes first).
+
+3. **No vulnerability disclosure policy** (dimension 4). Add `SECURITY.md`. S, policy decision, the owner.
+4. **No support statement** (dimension 9). Say in the README what response an adopter can expect, even if it
    is "none". S, policy decision, the owner.
-3. **No versioning, deprecation or support-window policy, and `CHANGELOG.md` line 5 contradicts practice**
+5. **No versioning, deprecation or support-window policy, and `CHANGELOG.md` line 5 contradicts practice**
    (dimension 6). S, policy decision, the owner.
-4. **No security review of the current slice on file** (dimension 4). Run and file it before any release. S
-   to M, process, the owner.
-5. **CI result for this commit unknown** (dimension 5). Run the 16-job workflow on the release candidate and
+6. **CI result for this commit unknown** (dimension 5). Run the 16-job workflow on the release candidate and
    record the run. S, external service (GitHub Actions), the owner.
-6. **No SBOM with releases** (dimension 2). One release step that writes and attaches it. S to M, code change
-   in CI plus a new CI tool under the dependency policy, the owner.
 7. **No dependency-update bot** (dimension 2). Add `.github/dependabot.yml` for the action SHAs. S, config,
    the owner.
-8. **The unreleased changes and the 0.x version** (dimension 6). Ship the 13 behavior changes in a release
-   with its upgrade notes, then decide on 1.0. M, release decision, the owner.
-9. **Python CI and release tooling not locked; npm publishes with a stored token** (dimension 2). M, code
-   change plus registry settings, the owner.
-10. **No contribution guide, issue templates or code owners** (dimension 9). S, documentation, the owner.
-11. **No code-scanning workflow** (dimension 4). S, code change in CI (a third-party action), the owner.
-12. **Undocumented network use of the tiktoken extra** (dimension 10). One README sentence. S,
-    documentation, the owner.
-13. **Performance measured in Python on one machine only** (dimension 7). Run the probes on Linux and with the
-    TypeScript and C# ports. M, measurement, the owner or the adopter.
-14. **Examples not checked by CI** (dimension 8). Run `examples/*.py` in the test job. S, code change, the
+8. **No code-scanning workflow** (dimension 4). S, code change in CI (a third-party action), the owner.
+9. **No contribution guide, issue templates or code owners** (dimension 9). S, documentation, the owner.
+10. **Examples not checked by CI** (dimension 8). Run `examples/*.py` in the test job. S, code change, the
     owner.
-15. **Single maintainer** (dimension 9). A second maintainer with release rights. L, organisational, the owner.
-16. **No independent security audit** (dimension 4). L, external paid service, the owner.
+11. **Undocumented network use of the tiktoken extra** (dimension 10). One README sentence. S,
+    documentation, the owner.
+12. **No security review of the current slice on file** (dimension 4). Run and file it before any release. S
+    to M, process, the owner.
+13. **No SBOM with releases** (dimension 2). One release step that writes and attaches it. S to M, code change
+    in CI plus a new CI tool under the dependency policy, the owner.
+14. **npm publishes with a stored token** (dimension 2). Switch to OIDC publishing. S to M, registry settings
+    and a workflow change, the owner.
+15. **Python CI and release tooling not locked** (dimension 2). A lock or hash-pinned requirements. M, code
+    change, the owner.
+16. **The unreleased changes and the 0.x version** (dimension 6). Ship the 13 behavior changes in a release
+    with its upgrade notes, then decide on 1.0. M, release decision, the owner.
+17. **Performance measured in Python on one machine only** (dimension 7). Run the probes on Linux and measure
+    the TypeScript and C# ports at the same sizes. M, measurement, the owner or the adopter.
 
 Not closable by the project, to plan for on the adopter's side: `quarantine` is a tripwire, not an injection
 defense (`README.md` line 46); the default token counter is an estimate (`README.md` lines 194 to 198); the
@@ -520,7 +565,7 @@ network; the packages were already restored.
 
 ```bash
 grep -n "^version" pyproject.toml                            # 7:version = "0.1.17"
-git log --oneline v0.1.17..HEAD | wc -l                      # 168
+git log --oneline v0.1.17..afa57b1 | wc -l                   # 168
 grep -rn -i "deprecat" README.md CHANGELOG.md docs/adr       # (nothing)
 ```
 
@@ -585,13 +630,15 @@ Output: `quarantine: 12.47 s`, `dedupe: 0.29 s`, `rescore: 7.35 s`, `rank: 0.03 
 ```bash
 for f in examples/*.py; do python "$f" > /dev/null 2>&1; echo "$f exit $?"; done   # all exit 0
 python -m reference_agent > /dev/null; echo $?                                      # 0
+grep -rn "examples/" .github/workflows tests Makefile --include=*.yml --include=*.py --include=Makefile
+# (nothing)
 ```
 
 **Operability (dimension 9).**
 
 ```bash
-git shortlog -sn --no-merges HEAD | wc -l                    # 1
-git rev-list --count --no-merges HEAD                        # 193
+git shortlog -sn --no-merges afa57b1 | wc -l                 # 1
+git rev-list --count --no-merges afa57b1                     # 193
 ls CONTRIBUTING.md CODE_OF_CONDUCT.md .github/ISSUE_TEMPLATE # No such file (all three)
 ```
 
@@ -635,3 +682,18 @@ print("files opened for writing:", opened)
 Output: `records out: 16 | audit stages: 6`, `network attempts that raised: 0`, `files opened for writing: []`.
 The second line is a constant in the script; the evidence is that the script finished, since a blocked socket
 call would have raised.
+
+The source searches (each printed nothing, except the two listings):
+
+```bash
+grep -rn -E "^\s*(import|from)\s+(os|io|sys|pathlib|tempfile|shutil|socket|ssl|subprocess|urllib|http|logging|requests)\b" contexel --include=*.py
+grep -rn -E "open\(|\.write\(" contexel --include=*.py
+grep -rn -E "except( Exception| BaseException|:)" contexel
+grep -rn -E "from \"(node:)?(fs|fs/promises|net|http|https|child_process|dgram|tls|os)\"|require\(" ts/src
+grep -rn -E "import\(|process\.|fetch|XMLHttpRequest|WebSocket|console\." ts/src
+grep -rn -E "System\.IO|System\.Net|File\.|Directory\.|Process\.Start|HttpClient|Socket" csharp/Contexel --include=*.cs | grep -v "/obj/"
+grep -rn -E "Stream(Reader|Writer)?\b|WebRequest|Environment\.|Console\." csharp/Contexel --include=*.cs | grep -v "/obj/"
+grep -rhn -E "^(import|export|\}).* from \"" ts/src | sed -E 's/.*from //' | sort | uniq -c
+# only ./*.js modules, "node:async_hooks" and "node:crypto"
+grep -rhn -E "^using " csharp/Contexel/*.cs | sed -E 's/^[0-9]+://' | sort | uniq -c
+```
