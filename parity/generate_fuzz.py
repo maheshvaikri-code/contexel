@@ -16,10 +16,10 @@ divergence is reproduced from its index without regenerating the rest.
 
 The domain is the documented parity envelope (ADR-001 4a, ADR-002 3, ADR-007):
 JSON data only, no NaN or Inf, no integer-valued floats (a score of 0.0 that a
-later stage serializes is one: the case is redrawn), integers within 2**53, no
-case-special characters (U+0130 among them), and astral letters only in the
-``note`` field, which ``rescore`` never reads (the C# tokenizer margin of
-ADR-002 item 7, Slice 5 ruling S5-8). A scalar item in a list of records appears only in cases that expect
+later stage serializes is one: the case is redrawn), integers within 2**53, and no
+case-special characters other than U+0130 and the two Greek sigmas (whose
+lower-casing every port now repeats, Slice 8). Astral letters appear in every text
+field, ``rescore`` reads them all. A scalar item in a list of records appears only in cases that expect
 ``input.not_mapping``: a C# list holds mappings. Every redraw is counted in
 ``_meta.redrawn``; nothing is dropped silently.
 """
@@ -57,7 +57,16 @@ CONTROL = [chr(0), chr(7), chr(27), chr(127), chr(0x2028), chr(0x2029), chr(0x85
            chr(0x200B), chr(0xFEFF), chr(92), chr(34), chr(39)]
 # Characters outside the envelope, kept out of every generated string (a test pins this):
 # case-special letters, where the runtimes' case tables differ (ADR-001, ADR-002, ADR-007).
-EXCLUDED = [chr(c) for c in (0x130, 0x131, 0x17F, 0xDF, 0x212A, 0x212B, 0x1E9E, 0x3A3, 0x3C2, 0x1C5)]
+# U+0130 and the sigmas U+03A3 and U+03C2 left the list in Slice 8: rescore lower-cases them
+# as Python's str.lower() does in every port.
+EXCLUDED = [chr(c) for c in (0x131, 0x17F, 0xDF, 0x212A, 0x212B, 0x1E9E, 0x1C5)]
+# Words with the case-special characters every port lower-cases alike: U+0130 (to "i" and
+# U+0307) and a capital sigma that is final, not final, or behind an apostrophe.
+DOTTED_I, SIGMA, FINAL_SIGMA = chr(0x130), chr(0x3A3), chr(0x3C2)
+GREEK_UPPER = "".join(chr(c) for c in (0x39F, 0x394, 0x39F)) + SIGMA
+GREEK_LOWER = "".join(chr(c) for c in (0x3BF, 0x3B4, 0x3BF)) + FINAL_SIGMA
+CASE_SPECIAL = [DOTTED_I + "stanbul", DOTTED_I + "STANBUL", "i" + chr(0x307) + "stanbul", DOTTED_I,
+                GREEK_UPPER, GREEK_LOWER, SIGMA + chr(0x391), chr(0x391) + SIGMA + "'" + chr(0x391), SIGMA]
 
 WORDS = ["retry", "backoff", "jitter", "parse", "parsing", "parsed", "config", "value", "values",
          "error", "errors", "cache", "caches", "the", "of", "and", "a", "x", "Retry", "BACKOFF",
@@ -68,18 +77,20 @@ NARROW = (WORDS + ["caf" + LATIN1[0], "na" + chr(0xEF) + "ve", "r" + LATIN1[0] +
                    "emoji" + EMOJI[0], EMOJI[1],
                    "cafe" + COMBINING[0], "a" + COMBINING[1] + COMBINING[2],
                    chr(0x1112) + chr(0x1161) + chr(0x11AB)]
-          + ["a" + c + "b" for c in CONTROL] + ["".join(CONTROL[:5])])
-WIDE = NARROW + ["x" + ASTRAL_LETTERS[0], "".join(ASTRAL_LETTERS), ASTRAL_LETTERS[1] + "s", ASTRAL_LETTERS[2]]
+          + ["a" + c + "b" for c in CONTROL] + ["".join(CONTROL[:5])]
+          + ["x" + ASTRAL_LETTERS[0], "".join(ASTRAL_LETTERS), ASTRAL_LETTERS[1] + "s", ASTRAL_LETTERS[2]]
+          + CASE_SPECIAL)
+WIDE = NARROW  # astral letters are no longer kept to `note` (Slice 8)
 SEPS = [" ", " ", " ", "  ", "\n", "\r\n", "\n\n", "\n\n\n", ", ", ". ", "\t"]
 NUMBERS = [-3, 0, 7, 2 ** 53 - 1, -(2 ** 53 - 1), 10 ** 15, 1e-5, 1.5e-7, 123456789.123,
            4503599627370495.5, 0.1 + 0.2, -2.5, 5e-324, 1.5e-300, 0.5, 1e15 + 0.5, 99999.99999,
            0.0001, 1234567.891]
 
-# Field roles. ``note`` alone may hold astral letters; ``rescore`` never reads it.
+# Field roles. ``note`` is a text field like the others (until Slice 8 it alone held astral letters).
 TEXT_FIELDS = ["snippet", "title", "path", "text"]
 SCALAR_FIELDS = TEXT_FIELDS + ["note", "line", "source", "score", "hits"]
 ANY_FIELDS = SCALAR_FIELDS + ["tags", "meta"]
-RESCORE_FIELDS = [f for f in ANY_FIELDS if f != "note"]
+RESCORE_FIELDS = ANY_FIELDS
 RECORD_KINDS = ["select", "dedupe", "allowlist", "quarantine", "rescore", "rank",
                 "truncate_field", "trim_to_budget", "split"]
 OTHER_KINDS = ["merge", "stem", "as_records", "join", "text_pipeline", "pipeline", "shaped",
@@ -250,14 +261,22 @@ def specs(g: Gen, lo: int = 1, hi: int = 5) -> List[Dict[str, Any]]:
 STEMS = ["pars", "test", "load", "stop", "plan", "class", "stat", "quer", "stud", "valu", "fil", "run",
          "hit", "log", "need", "string", "bu", "gla"]
 ENDS = ["", "s", "es", "ies", "ied", "ing", "ed", "ings", "eds", "ss", "us", "is", "e", "y", "ly"]
+# Two-letter roots whose doubled form has a base of exactly three code points ("added", "upped",
+# "erring", "egged", "inning", "offing", "ebbed"): the branch of the stemmer's undoubling guard
+# (Slice 8), which the words above never reach.
+ROOTS = ["ad", "up", "er", "eg", "in", "of", "eb"]
 
 
 def stem_words(g: Gen) -> List[str]:
     out = []
     for _ in range(g.between(1, 12)):
-        word = g.choice(STEMS) + g.choice(ENDS)
-        if g.chance(0.15):
-            word = word + word[-1] + g.choice(["ing", "ed"])
+        if g.chance(0.12):
+            root = g.choice(ROOTS)
+            word = root + root[-1] + g.choice(["ing", "ed", "ings", "eds"])
+        else:
+            word = g.choice(STEMS) + g.choice(ENDS)
+            if g.chance(0.15):
+                word = word + word[-1] + g.choice(["ing", "ed"])
         out.append(word.upper() if g.chance(0.1) else word)
     return out
 

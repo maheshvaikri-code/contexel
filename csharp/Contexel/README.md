@@ -264,12 +264,12 @@ foreach (var normalize in new string?[] { null, "nfc" })
   the default takes milliseconds. Real text does not contain such runs.
   `normalize: "nfc"` is opt-in; if you pass text you do not control, cap its size
   first.
-- A letter outside the Basic Multilingual Plane (a surrogate pair, such as a
-  mathematical script letter) is not a word character for .NET's regular
-  expressions, so a word is split at it wherever `Rescore` tokenizes (the query in
-  every `match` mode, the text in `"word"` and `"stem"`), where Python and
-  TypeScript keep it in the word. Ordinary text, accented Latin, Hangul and CJK in
-  the BMP, and emoji are unaffected.
+- `Rescore` finds words and lower-cases as Python does, code point by code point:
+  a letter outside the Basic Multilingual Plane (such as a mathematical script
+  letter) stays inside its word, U+0130 becomes `i` plus U+0307, and a capital
+  sigma at the end of a word becomes the final sigma. It reads .NET's own Unicode
+  tables, so a character added to Unicode after the version of the Python you
+  compare with (15.0 in Python 3.12) can still differ.
 
 ## Errors and strict mode
 

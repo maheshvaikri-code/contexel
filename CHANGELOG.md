@@ -6,6 +6,50 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Upgrade notes — from 0.1.17
+Read this first. With strict mode off, valid input keeps byte-identical output except for the changes
+below; each points to its full entry under Behavior changes.
+
+**All languages**
+- **Catch the new errors.** A wrong call (an unknown option value, a wrong-typed argument, a `rescore`
+  query list holding a non-string such as `None` or `404`, an empty `fields`, a bad `quarantine` regex)
+  raises a typed `ConfigError`; wrong data raises `InputShapeError`. Both derive from `ContexelError`. A
+  handler for the old raw exception no longer sees it: Python `except TypeError` and `except re.error`,
+  TypeScript `instanceof TypeError` and `instanceof SyntaxError`, C# `RegexParseException`. Catch
+  `ContexelError` (Python also `ValueError`; C# `ArgumentException` still works). (Behavior changes 4, 5, 6)
+- **`allowlist`:** `True` no longer passes `allowed=[1]`; `allowed="github"` is one value, not its
+  characters. (1, 2)
+- **`quarantine`:** a nested value is scanned as its keys and leaves joined by spaces (a custom pattern
+  written against Python's `repr` punctuation stops matching); each pattern is compiled and matched on its
+  own, so a pattern list that relied on one pattern's flags applying to the next must be rewritten; a record
+  that already has the `into` key raises `input.field_conflict` (re-running a flag pipeline on its own output
+  now raises: pass a different `into`); an item that is not a mapping raises `input.not_mapping` in every
+  mode. (3)
+- **Stored audits and fingerprints.** A pipeline that binds a set, a nested pipeline used directly as a
+  stage, or (Python) a tiktoken tokenizer has a new fingerprint, so a fingerprint you stored for one no
+  longer matches. `dropped_ids` now reports a drop that an unrelated id-less record used to hide, so an
+  audit recorded before may have under-reported. (8, 9)
+- **Bound containers are copied** (Python and TypeScript): editing your own list, dict or set after building a
+  stage no longer changes it; build the stage again. (10)
+
+**Python:** `max_tokens` and `min_records` must be a real `int` (`1000.0` and `True` are rejected); `fields`,
+`key` and `query` must be a string or a list or tuple of strings; `quarantine` also scans the `repr()` of an
+in-process object value; `tiktoken_tokenizer()` counts `"<|endoftext|>"` as text instead of raising.
+(4, 6, 11)
+
+**TypeScript:** `null` is no longer "use the default" for `fields`, `into`, `proximity`, `match`, `desc`,
+`suffix`, `minRecords`, `action` and `replacePatterns`: omit the option or pass `undefined`. (5)
+
+**C#:** recompile against the new assembly (`Shaped.Wrap` gained an optional `strict`, `Rescore` and
+`Quarantine` a trailing `normalize`); `Stages.Allowlist(r, "f", null)` is now ambiguous (cast the `null`); a
+`HashSet` or `SortedSet` passed as `fields`, `key`, `patterns` or `query` throws `ConfigException`; and
+`Rescore` scores can change where the query or the text holds a letter outside the Basic Multilingual
+Plane, U+0130 or a capital sigma at the end of a word (in substring mode an astral letter matters only in
+the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
+
+**New, opt-in, nothing to do:** strict mode, `match="stem"`, `normalize="nfc"`, the payload stages
+`as_records`, `split` and `join`. The default `match="word"` scores are unchanged except as listed above.
+
 ### Added — typed errors and strict mode (ADR-003, all three languages)
 - `ContexelError` with `ConfigError` (a wrong *call*) and `InputShapeError`
   (wrong *data*), each carrying a stable `code` — `config.invalid_value`,
@@ -98,8 +142,9 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
   `parses`, `parsed` and `parsing` are one term and `values` matches `value`. The
   stemmer is a small English suffix stemmer (plurals `sses`, `ies`, `ied` and `s`;
   `ing` and `ed` with a vowel-bearing base of at least three code points and consonant
-  undoubling; a final `e`), identical in all three languages, **frozen** (an
-  improvement ships under a new `match` name) and documented rule by rule, with
+  undoubling only when the base keeps at least four, so `added` and `adding` become
+  `add`, not `ad`; a final `e`), identical in all three languages, **frozen from this
+  release** (an improvement ships under a new `match` name) and documented rule by rule, with
   worked examples that a test runs, in `docs/stemmer-rules.md`. Scoring, IDF, the
   proximity bonus and the rounding are those of `match="word"`. The default
   `match="word"` and every existing output are unchanged.
@@ -112,10 +157,10 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
   other value raises `config.invalid_value`. In C#, `string.Normalize` throws on a
   lone surrogate and on U+FFFE where Python and JavaScript pass them through;
   contexel normalizes the text around such a character, so no input raises.
-- The shared vectors gain a `stem` case kind (223 word-to-stem pairs in 16
+- The shared vectors gain a `stem` case kind (255 word-to-stem pairs in 17
   groups, one per rule and edge: code-point lengths, ignorable characters, case,
   every undoubling letter) and rescore and quarantine cases for `match="stem"` and
-  `normalize` (174 cases in all), identical in all three languages. `stem` itself is not part of the
+  `normalize` (194 cases in all), identical in all three languages. `stem` itself is not part of the
   public API: it is internal in TypeScript and C#, and in Python `contexel.stem`
   is the module.
 
@@ -196,12 +241,17 @@ based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
   (`ts/test/fuzz.test.ts`) and C# (`FuzzTests.cs`) suites replay it through the runners that replay the shared
   vectors. CI and the release workflow generate it and set `CONTEXEL_FUZZ_CASES`; locally the replay does nothing
   unless that variable names the corpus (TypeScript reports a skip; in C# the three tests return at once and show
-  as passed, because xunit 2.9.2 has no dynamic skip), and under CI an unset variable fails. The corpus is the same on every
+  as passed, because xunit 2.9.2 has no dynamic skip), and under CI an unset variable fails (the decision is
+  a pure function, `decideCorpus` and `DecideCorpus`, tested with synthetic environments, so weakening it
+  fails a test). The corpus is the same on every
   Python and operating system, is never committed, and a divergence is reproduced with
   `python parity/generate_fuzz.py --seed S --show INDEX`.
 - The fuzz found one gap, in the C# test adapter (it did not pass `truncate_field`'s `suffix`), fixed with three
-  new shared cases. U+0130 and letters outside the Basic Multilingual Plane are margins already recorded in
-  ADR-002, which the fuzz domain excludes. The domain, the margins it excludes and why are in ADR-007.
+  new shared cases. U+0130 and letters outside the Basic Multilingual Plane (margins recorded in ADR-002) and
+  the Greek sigmas (excluded as case-special; C# lower-cased a final capital sigma differently) were left out
+  of the first fuzz domain; C# now repeats Python on all three (Behavior changes, item 12), so the domain
+  includes them, and the generator also reaches the stemmer's undoubling guard.
+  The domain, the margins it still excludes and why are in ADR-007.
 
 ### Changed — benchmark claims (documentation only)
 - "sub-20 ms import" (PyPI README, home page) is now "about 20 ms": contexel's
@@ -432,6 +482,23 @@ exceptions, all intentional:
 11. Python `tokens.tiktoken_tokenizer()` counts text such as `"<|endoftext|>"`
     as ordinary text (`disallowed_special=()`) instead of raising `ValueError`;
     counts for text without such literals are unchanged.
+12. C# `Rescore` now finds words and lower-cases exactly as Python does (ADR-002,
+    Slice 8), so its scores change for text that holds one of three things, in
+    all three `match` modes, and now equal Python's and TypeScript's. (a) A letter
+    outside the Basic Multilingual Plane (a mathematical script letter, a
+    historic script) used to split its word, because .NET's regular expressions
+    do not count a surrogate pair as a letter; it now stays inside the word, so
+    `a` + U+1D49C + `b` is one word and scores 0.277259 for `match="stem"` where
+    C# gave 0.901091, and a term next to such a letter no longer counts as a
+    whole word. (b) U+0130 (capital I with a dot above) used to stay one
+    character; it now lower-cases to `i` + U+0307, as Python and JavaScript do,
+    so the dot is a boundary and `İstanbul` holds the words `i` and `stanbul`.
+    (c) A capital sigma at the end of a word used to lower-case to the ordinary
+    sigma; it now becomes the final sigma, so the Greek upper-case text `ΟΔΟΣ`
+    matches the query `οδος`, as in Python and TypeScript. Text without those
+    characters scores exactly as before. Substring mode changes through (b) and
+    (c), and through (a) in the query, which is split into words in every mode
+    (the text is never split in that mode). Python and TypeScript are unchanged.
 
 ### Compatibility
 C#: the `Shaped.Wrap` overloads gained an optional `strict` parameter. That is
@@ -467,13 +534,6 @@ same obfuscations.
   the default takes milliseconds. Real text does not contain such runs.
   `normalize="nfc"` is opt-in; if you pass text you do not control, cap its size
   first.
-- In C#, a letter outside the Basic Multilingual Plane (a surrogate pair, such as
-  a mathematical script letter) is not a word character for .NET's regular
-  expressions, so a word is split at it wherever `rescore` tokenizes (the query in
-  every `match` mode, the text in `"word"` and `"stem"`), where Python and
-  TypeScript keep it in the word. This is the word pattern's existing margin,
-  found again by a randomized comparison of the ports; the stemmer itself counts
-  code points identically in all three languages.
 - C# `JsonElement` and `JsonNode`: `quarantine` and `allowlist` do not read
   `System.Text.Json` values (what `JsonSerializer.Deserialize<Dictionary<string,
   object?>>` produces by default). A marker split by a newline inside a nested

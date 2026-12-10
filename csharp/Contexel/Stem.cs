@@ -48,7 +48,8 @@ internal static class Stem
             w = w[..^1];
         // 2. "ing" or "ed", never both: the one the word ends with is the only
         //    one considered; it is stripped only if a vowel-bearing base of at
-        //    least three code points remains
+        //    least three code points remains, and a doubled letter is undoubled
+        //    only if the base has at least four (added -> add, padded -> pad)
         string suffix = Ends(w, "ing") ? "ing" : Ends(w, "ed") ? "ed" : "";
         if (suffix.Length > 0)
         {
@@ -57,7 +58,8 @@ internal static class Stem
             {
                 w = stripped;
                 char last = w[^1];
-                if (last == w[^2] && Undouble.Contains(last)) w = w[..^1];
+                if (PyCompat.CodePointLength(w) >= 4 && last == w[^2] && Undouble.Contains(last))
+                    w = w[..^1];
             }
         }
         // 3. a final "e"
