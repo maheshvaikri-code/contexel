@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Records } from "../src/index.js";
-import { ARG_NAMES, RECORD_STAGES, checkCase, runCase, type Case } from "./runner.js";
+import { ARG_NAMES, RECORD_STAGES, checkCase, decodeUtf16, runCase, type Case } from "./runner.js";
 
 const FIXTURE: Records = [{ a: "x", n: 1 }];
 
@@ -386,4 +386,23 @@ test("the payload kinds are not strict-dependent: strict true changes nothing", 
     base({ stage: "split", args: {}, input: [{ text: "a" + NL + "b" }, 1], strict: true, expect_error: { code: "input.not_mapping" } }),
     FIXTURE
   );
+});
+
+test("decodeUtf16 turns a code-unit wrapper into the string, at any depth, and leaves other data alone", () => {
+  const lone = String.fromCharCode(0xd800);
+  assert.deepStrictEqual(decodeUtf16({ $utf16: [97, 0xd800, 98] }), "a" + lone + "b");
+  assert.deepStrictEqual(
+    decodeUtf16([{ s: { $utf16: [0xdc00] }, n: 1, t: "plain", u: null }]),
+    [{ s: String.fromCharCode(0xdc00), n: 1, t: "plain", u: null }]
+  );
+  // an object with other keys is data, not a wrapper
+  assert.deepStrictEqual(decodeUtf16({ $utf16: [65], x: 1 }), { $utf16: [65], x: 1 });
+  // a valid pair is one character, as in the other ports
+  assert.strictEqual(decodeUtf16({ $utf16: [0xd800, 0xdc00] }), String.fromCodePoint(0x10000));
+});
+
+test("decodeUtf16 rejects a wrapper that is not a list of UTF-16 code units", () => {
+  for (const bad of [{ $utf16: "x" }, { $utf16: [70000] }, { $utf16: [-1] }, { $utf16: [1.5] }, { $utf16: ["a"] }]) {
+    assert.throws(() => decodeUtf16(bad), /code units/);
+  }
 });

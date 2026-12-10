@@ -266,4 +266,37 @@ public class CaseTests
         var c = AsList(Vectors["cases"]).Select(AsRec).Single(x => (string)x["id"]! == id);
         AssertCase(c);
     }
+
+    [Fact]
+    public void Utf16WrapperDecodesToTheStringAtAnyDepth()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(
+            "{\"a\":[{\"s\":{\"$utf16\":[97,55296,98]}},{\"s\":{\"$utf16\":[56320]}}],\"n\":1,\"t\":\"plain\"}");
+        var value = (Rec)Convert(doc.RootElement)!;
+        var items = AsList(value["a"]).Select(AsRec).ToList();
+        Assert.Equal("a" + (char)0xD800 + "b", items[0]["s"]);
+        Assert.Equal(((char)0xDC00).ToString(), items[1]["s"]);
+        Assert.Equal("plain", value["t"]);
+    }
+
+    [Fact]
+    public void Utf16WrapperPairIsOneCharacterAndOtherObjectsAreData()
+    {
+        using var pair = System.Text.Json.JsonDocument.Parse("{\"$utf16\":[55296,56320]}");
+        Assert.Equal(char.ConvertFromUtf32(0x10000), Convert(pair.RootElement));
+        using var data = System.Text.Json.JsonDocument.Parse("{\"$utf16\":[65],\"x\":1}");
+        Assert.IsType<Dictionary<string, object?>>(Convert(data.RootElement));
+    }
+
+    [Theory]
+    [InlineData("{\"$utf16\":\"x\"}")]
+    [InlineData("{\"$utf16\":[70000]}")]
+    [InlineData("{\"$utf16\":[-1]}")]
+    [InlineData("{\"$utf16\":[1.5]}")]
+    [InlineData("{\"$utf16\":[\"a\"]}")]
+    public void Utf16WrapperThatIsNotCodeUnitsIsRejected(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Throws<FormatException>(() => Convert(doc.RootElement));
+    }
 }

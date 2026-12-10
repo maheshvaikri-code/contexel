@@ -581,7 +581,12 @@ differ):
   with no group of its own) is a legacy octal escape in TypeScript, so it is
   valid there and matches U+0001, but it is `config.invalid_pattern` in Python
   and C#; the Kelvin sign U+212A is folded to `k` by Python and C# but not by
-  TypeScript.
+  TypeScript. The built-in markers are the exception for three letters: U+0130,
+  U+0131 and U+017F stand in for an `i` or `s` of a marker in every port. In your
+  own patterns those letters follow each engine's case rules (Python matches
+  U+0130 and U+0131 with `i` and U+017F with `s`; TypeScript and C# do not), so
+  name them in the pattern, for example `[i\u0130\u0131]`, when a rule must catch
+  them everywhere.
 - **Each pattern means what it says on its own.** Before this release the
   built-ins and your custom patterns were joined into one regex, so one pattern's
   inline flags and group numbers leaked into the others. A custom pattern can
@@ -611,8 +616,12 @@ not catch exactly the same obfuscations:
 
 - The built-in markers differ per engine: U+0085 is caught by Python and C# and
   kept by TypeScript; U+001C to U+001F are caught by Python only; U+FEFF by
-  TypeScript only; dotless i and dotted I (U+0131, U+0130) and long s (U+017F,
-  in "system prompt") by Python only.
+  TypeScript only. A built-in marker spelled with dotless i, dotted I or long s
+  (U+0131, U+0130, U+017F) in place of an `i` or `s` is caught by all three ports
+  (by Python only before this release), so TypeScript and C# now drop or flag
+  records they used to keep; compare an upgrade with `action="flag"` first. In
+  your own patterns those letters keep each engine's rules (see the patterns
+  bullet above).
 - None of the ports catches zero-width characters (U+200B, U+2060), RLM and RLO
   marks, a soft hyphen (U+00AD), combining marks, homoglyphs (Cyrillic U+0430 for
   `a`), fullwidth forms, `&nbsp;`, a marker split across two sibling dict values
