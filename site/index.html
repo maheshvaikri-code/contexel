@@ -105,6 +105,19 @@ separate shared-glue canonical task. Details and method on the
 </div>
 <!-- benchmark:glance:end -->
 
+<p><strong>Native ops (6/6)</strong> counts the task's six operations that a
+row's own library code performs:
+<a href="stages.html#select">select</a> (keep only the fields you need),
+<a href="stages.html#dedupe">dedupe</a> (drop repeated records),
+<a href="stages.html#rescore">rescore</a> (score relevance from each record's
+own text),
+<a href="stages.html#truncate_field">truncate</a> (clip long fields to a token
+cap),
+<a href="stages.html#rank">rank</a> (order by score) and
+<a href="stages.html#trim_to_budget">trim</a> (cut to the token budget).
+contexel performs all six; the counts are taken from the step lists in
+<code>benchmarks/competitors.py</code>.</p>
+
 <div class="note"><strong>Read it honestly:</strong> contexel is the only row
 with full marks in every outcome column — and, in the ms/episode column
 of the <a href="benchmarks.html">benchmarks page</a> (this table shows only

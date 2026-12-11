@@ -276,6 +276,10 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
   limit on the number of terms. `tools/rescore_terms_cost.py` and `tools/rescore_terms_cost.mjs` rebuild the
   measurement on a deterministic workload.
 
+### Changed — site (documentation only)
+- The home page and the benchmarks page now name the six operations behind the "Native ops" column (6/6 for
+  contexel): select, dedupe, rescore, truncate, rank and trim, each linked to its entry in the stage reference.
+
 ### Changed — benchmark claims (documentation only)
 - "sub-20 ms import" (PyPI README, home page) is now "about 20 ms": contexel's
   import measured between 19.3 and 20.8 ms across runs, so "sub-20" held only on

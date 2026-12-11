@@ -94,6 +94,18 @@ isolates shaping loss, not retrieval loss. Budget: 1,500 tokens.</p>
 
 <h3>How to read it</h3>
 <ul>
+  <li><strong>Native ops (6/6).</strong> The task has six operations:
+  <a href="stages.html#select">select</a> (keep only the fields you need),
+  <a href="stages.html#dedupe">dedupe</a> (drop repeated records),
+  <a href="stages.html#rescore">rescore</a> (score relevance from each
+  record's own text),
+  <a href="stages.html#truncate_field">truncate</a> (clip long fields to a
+  token cap),
+  <a href="stages.html#rank">rank</a> (order by score) and
+  <a href="stages.html#trim_to_budget">trim</a> (cut to the token budget). A
+  row's count is how many of the six its own library code performs, counted
+  from the step lists in <code>benchmarks/competitors.py</code>; contexel
+  performs all six.</li>
   <li><strong>Two experiments in one table.</strong> <code>ms @28k</code>
   holds the policy constant — libraries get identical hand-written glue for
   whatever they lack, so timing differences are theirs. The outcome columns
