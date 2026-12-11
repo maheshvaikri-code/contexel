@@ -372,4 +372,27 @@ public class RescoreModeTests
                 Assert.True((bool)Flags(records, patterns, "nfc")[0]!, text);
         }
     }
+
+    // ---- ADR-007 margin 3: caller patterns keep .NET's own case rules ----
+    // The built-in markers name U+0130, U+0131 and U+017F in a class (shared vectors); a caller's own
+    // pattern is compiled as written, so Python's wider case equivalence does not reach it.
+
+    private static bool FlaggedBy(string pattern, string text, string? normalize = null) =>
+        Stages.Quarantine(Recs(text), patterns: new[] { pattern }, replacePatterns: true,
+                          action: "flag", normalize: normalize)[0]["quarantined"] is true;
+
+    [Fact]
+    public void CallerPatternsFollowTheDotNetCaseRulesNotPythons()
+    {
+        string dotted = Cp(0x130), dotless = Cp(0x131), longS = Cp(0x17F), kelvin = Cp(0x212A);
+        Assert.False(FlaggedBy("[A-Z]{3,}", "a" + dotted + "b"));
+        Assert.False(FlaggedBy("[A-Z]{3,}", dotted + dotted + dotted));
+        Assert.False(FlaggedBy("secret|key", longS + "ecret"));
+        Assert.False(FlaggedBy("^i$", dotless));
+        // .NET folds the Kelvin sign with IgnoreCase (Python does too; TypeScript does not)
+        Assert.True(FlaggedBy("^key$", kelvin + "ey"));
+        Assert.True(FlaggedBy("^key$", kelvin + "ey", "nfc"));
+        // naming the Kelvin sign in the pattern gives the same verdict in every port
+        Assert.True(FlaggedBy("^[kK" + kelvin + "]ey$", kelvin + "ey"));
+    }
 }

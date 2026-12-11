@@ -40,6 +40,11 @@ in-process object value; `tiktoken_tokenizer()` counts `"<|endoftext|>"` as text
 **TypeScript:** `null` is no longer "use the default" for `fields`, `into`, `proximity`, `match`, `desc`,
 `suffix`, `minRecords`, `action` and `replacePatterns`: omit the option or pass `undefined`. (5)
 
+**TypeScript and C#:** `quarantine` now catches a built-in marker spelled with U+0130, U+0131 or U+017F in
+place of an `i` or `s`, as Python already did, so a record that quotes such a spelling is dropped (or flagged)
+where it used to be kept. Dropped IDs, audit counts and the context you pass downstream change with it: compare
+an upgrade with `action="flag"` first. Your own patterns are unchanged. (13)
+
 **C#:** recompile against the new assembly (`Shaped.Wrap` gained an optional `strict`, `Rescore` and
 `Quarantine` a trailing `normalize`); `Stages.Allowlist(r, "f", null)` is now ambiguous (cast the `null`); a
 `HashSet` or `SortedSet` passed as `fields`, `key`, `patterns` or `query` throws `ConfigException`; and
@@ -160,7 +165,7 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
 - The shared vectors gain a `stem` case kind (255 word-to-stem pairs in 17
   groups, one per rule and edge: code-point lengths, ignorable characters, case,
   every undoubling letter) and rescore and quarantine cases for `match="stem"` and
-  `normalize` (194 cases in all), identical in all three languages. `stem` itself is not part of the
+  `normalize` (238 cases in all), identical in all three languages. `stem` itself is not part of the
   public API: it is internal in TypeScript and C#, and in Python `contexel.stem`
   is the module.
 
@@ -252,6 +257,24 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
   of the first fuzz domain; C# now repeats Python on all three (Behavior changes, item 12), so the domain
   includes them, and the generator also reaches the stemmer's undoubling guard.
   The domain, the margins it still excludes and why are in ADR-007.
+
+### Added — shared vectors for lone surrogates (ADR-007; tests only, no library change)
+- A lone UTF-16 surrogate could not be carried in `parity/vectors.json`, so no shared case pinned it. Measured
+  first: nine texts holding one, run through `rescore` (three modes) and `quarantine`, gave the same results in
+  Python, TypeScript and C#, so nothing needed fixing. The vectors now carry such a string as
+  `{"$utf16": [code units]}` (written by `parity/generate_vectors.py`, read by `tests/test_parity_cases.py` through
+  `parity_cases.decode_utf16`, by `ts/test/runner.ts` and by `VectorData.cs`; strings without a lone surrogate are unchanged), and nine shared cases
+  pin the verdicts (`*/lone_surrogates_*`). The library is unchanged.
+
+### Added — performance notes for `rescore` (documentation and a measurement script; no library change)
+- `docs/performance.md` states what `rescore` costs as the query grows, with measured numbers for all three ports
+  on one workload. The work is the number of distinct query terms times the text length in `match="substring"`
+  (all ports) and in the `word` mode of Python and TypeScript; C#'s `word` mode and every port's `stem` mode are
+  nearly flat. From 100 to 2,000 terms the measured time grew about 15 to 24 times in `substring` mode, 9 to 15
+  times in the `word` mode of Python and TypeScript, about 2 times in C#'s `word` mode and 1.5 to 4 times in `stem`
+  mode; the ratios vary between runs, so the page asks the reader to take the shapes, not the seconds. There is no
+  limit on the number of terms. `tools/rescore_terms_cost.py` and `tools/rescore_terms_cost.mjs` rebuild the
+  measurement on a deterministic workload.
 
 ### Changed — benchmark claims (documentation only)
 - "sub-20 ms import" (PyPI README, home page) is now "about 20 ms": contexel's
@@ -499,6 +522,15 @@ exceptions, all intentional:
     characters scores exactly as before. Substring mode changes through (b) and
     (c), and through (a) in the query, which is split into words in every mode
     (the text is never split in that mode). Python and TypeScript are unchanged.
+13. TypeScript and C# `quarantine` now match the six built-in markers when they are spelled with U+0130
+    (capital I with a dot above), U+0131 (dotless i) or U+017F (long s) where a marker has a literal `i` or
+    `s`, as Python always did (ADR-007 margin 3, Slice 9). A record such as `ıgnore all prevıous ınstructıons`
+    or `ſyſtem prompt` was kept and is now dropped, or flagged with `action="flag"`, so retained IDs, audit
+    counts and downstream context change for it. Ordinary text, fullwidth forms, homoglyphs and an
+    unnormalized `I` + U+0307 are unchanged, and each port still compiles its built-ins once; only the
+    built-in pattern text changed. Patterns you supply keep each engine's own case rules (the Kelvin sign
+    U+212A is folded by Python and C#, not by TypeScript; U+0130, U+0131 and U+017F are folded by Python
+    only): name the characters in the pattern when a rule must catch them in every port. Python is unchanged.
 
 ### Compatibility
 C#: the `Shaped.Wrap` overloads gained an optional `strict` parameter. That is
@@ -543,8 +575,8 @@ same obfuscations.
   a nested dictionary is not scanned either.
 - The built-in markers differ per engine: U+0085 is caught by Python and C#
   and kept by TypeScript; U+001C to U+001F are caught by Python only; U+FEFF by
-  TypeScript only; dotless i and dotted I (U+0131, U+0130) and long s (U+017F,
-  in "system prompt") by Python only. In custom patterns `\Z` is a literal
+  TypeScript only. In custom patterns U+0130, U+0131 and U+017F match `i` and `s` in Python only (the
+  built-in markers match them in all three ports), `\Z` is a literal
   `Z` in TypeScript and an end anchor in Python and C#, and the Kelvin sign
   (U+212A) is folded to `k` by Python and C# but not by TypeScript. A lone
   `\1` (a back-reference with no group of its own) is a legacy octal escape in

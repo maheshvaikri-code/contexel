@@ -149,13 +149,28 @@ export const allowlist = checked(
   )
 );
 
+// A literal i or s in a marker also matches the letters Python's re.IGNORECASE equates with it:
+// U+0130 and U+0131 for i, U+017F for s (ADR-007 margin 3). Caller patterns are not changed.
+const I = "[i\\u0130\\u0131]";
+const S = "[s\\u017F]";
+const IGNORE = `${I}gnore`;
+const DISREGARD = `d${I}${S}regard`;
+const PREVIOUS = `prev${I}ou${S}`;
+const PRIOR = `pr${I}or`;
+const EARLIER = `earl${I}er`;
+const INSTRUCTIONS = `${I}n${S}truct${I}on${S}`;
+const MESSAGES = `me${S}${S}age${S}`;
+const PROMPTS = `prompt${S}`;
+const SYSTEM = `${S}y${S}tem`;
+const ASSISTANT = `a${S}${S}${I}${S}tant`;
+
 const INJECTION_PATTERNS = [
-  "ignore\\s+(?:all\\s+|any\\s+)?(?:previous|prior|above|earlier)\\s+(?:instructions|messages|prompts|context)",
-  "disregard\\s+(?:all\\s+|the\\s+)?(?:previous|prior|above|earlier)",
+  `${IGNORE}\\s+(?:all\\s+|any\\s+)?(?:${PREVIOUS}|${PRIOR}|above|${EARLIER})\\s+(?:${INSTRUCTIONS}|${MESSAGES}|${PROMPTS}|context)`,
+  `${DISREGARD}\\s+(?:all\\s+|the\\s+)?(?:${PREVIOUS}|${PRIOR}|above|${EARLIER})`,
   "you\\s+are\\s+now\\s+",
-  "new\\s+instructions\\s*:",
-  "system\\s+prompt",
-  "</?\\s*(?:system|assistant|instructions?)\\s*>",
+  `new\\s+${INSTRUCTIONS}\\s*:`,
+  `${SYSTEM}\\s+prompt`,
+  `</?\\s*(?:${SYSTEM}|${ASSISTANT}|${I}n${S}truct${I}on${S}?)\\s*>`,
 ];
 
 // the built-ins are trusted and compiled together, once; every caller pattern

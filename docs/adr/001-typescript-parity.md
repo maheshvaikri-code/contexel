@@ -51,9 +51,11 @@ does).
      closed — all vector-enforced.
    - `quarantine` case-insensitivity: Python `re.IGNORECASE` Unicode-folds
      (`ſyſtem prompt` matches `system prompt`); JS `"i"` without `"u"`
-     does not fold non-ASCII case pairs, so TS misses those evasions.
-     Adding `"u"` would reject fragments valid only without it — margin
-     stands until a folding fix; ASCII text behaves identically.
+     does not fold non-ASCII case pairs. **Fixed for the six built-in
+     markers in Slice 9** (the TS built-ins name U+0130, U+0131 and U+017F
+     in a class, ADR-007 margin 3); caller-supplied patterns keep the
+     margin, because adding `"u"` would reject fragments valid only
+     without it. ASCII text behaves identically.
    - `round()` normalizes `-0` to `0` (Python can return `-0.0`, e.g. an
      audit `reduction` when tokens grow marginally) — same root cause as
      the int/float collapse above; visible only pre-serialization.
