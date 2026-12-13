@@ -82,15 +82,17 @@ verifies against that map.
 
 ### Workstream C — input fingerprint
 
-1. Given a pipeline and a batch, when it runs twice under `trace()` and
-   `t.audit()` is read after each run, then the input digest is identical in both;
+1. Given a pipeline and a batch, when it runs twice under a trace that asks for
+   the digest and `t.audit()` is read after each run, then the input digest is
+   identical in both;
    when one field of one record differs, then the digest differs and `policies`
    is unchanged.
 2. Given an empty batch, or a trace in which no stage ran, when `t.audit()` is
    called, then it returns without error and the digest has a documented value.
-3. Given the audit of a run that does not use the new feature's switch (if one
-   exists after G1), when compared with today's audit, then every existing key and
-   value is unchanged; the change is additive.
+3. Given a run whose trace does not ask for the digest, when its audit is compared
+   with today's, then it is byte-identical: no new key, no changed value. When the
+   digest is asked for, every existing key and value is still unchanged and the
+   only difference is the added digest.
 4. Given the same batch, when run under different `PYTHONHASHSEED` values, then
    the digest is identical; given a batch inside the parity envelope, when run in
    the TypeScript and C# ports, then the digest equals Python's.
@@ -191,17 +193,22 @@ verifies against that map.
 - Existing default behavior is byte-identical (the Hybrid compatibility rule from
   the hardening programme).
 
-## Open questions (blocking — answered before G1)
+## Open questions (answered 2026-12-13, all three by taking the default)
 
 1. **Order.** Should this work start after 0.2.0 ships, or before? The release
    decision is still open, and these features add public API that would otherwise
    join the 0.2.0 changelog. Default if you do not choose: after 0.2.0.
+   **Answer: after 0.2.0.** No design or code lands before the 0.2.0 release
+   decision; G1 may start, but nothing is built into 0.2.0.
 2. **Audit privacy.** A digest of a low-entropy batch can be guessed by brute
    force. Should the input digest be on whenever a trace is open, or opt-in
    (for example `trace(input_digest=True)`)? Default if you do not choose: opt-in,
    so the existing audit is unchanged.
+   **Answer: opt-in.** The existing audit stays byte-identical unless the caller
+   asks for the digest. The exact switch is a G1 decision.
 3. **Starter alias table.** Do you want contexel to ship none (assumed), or an
    optional, clearly separate table of common programming terms later?
+   **Answer: none.** The starter table stays in Deferred.
 
 Decisions this brief leaves to G1 (not blocking intake): how alias hits are
 weighted against the original term and whether they count as one term for
@@ -210,4 +217,4 @@ IDF; where the alias table lives in the API; whether extraction is a mode of
 one trace spans several pipelines; whether the digest is portable across ports
 or documented as language-local like the policy fingerprint.
 
-**Human confirmed:** no · pending
+**Human confirmed:** yes · 2026-12-13, as written, with the default for each of the three open questions
