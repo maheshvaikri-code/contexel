@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use cases — contexel</title>
+<meta name="description" content="Where contexel is effective and a strong fit — and where it is not: shaping what an agent's tools return before it reaches the model.">
+<link rel="icon" href="assets/contexel_logo.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <a href="index.html"><img src="assets/contexel_logo.png" alt="contexel"></a>
+  <span class="spacer"></span>
+  <a class="btn" href="https://github.com/maheshvaikri-code/contexel">GitHub</a>
+</header>
+
+<div class="shell">
+<nav class="side" aria-label="Site">
+  <div class="group"><span>Overview</span>
+    <a href="index.html">Home</a>
+    <a class="here" href="use-cases.html">Use cases</a>
+    <a href="architecture.html">Architecture</a>
+  </div>
+  <div class="group"><span>Guide</span>
+    <a href="getting-started.html">Getting started</a>
+    <a href="stages.html">Stage reference</a>
+  </div>
+  <div class="group"><span>Evidence</span>
+    <a href="benchmarks.html">Benchmarks</a>
+    <a href="contract.html">The context contract</a>
+  </div>
+</nav>
+
+<main class="page">
+<h1>Use cases</h1>
+<p class="lead">contexel does not make a model smarter. It controls what the
+model is shown. It pays off where a bad result starts in the input: too much
+of it, too repetitive, too noisy, different on every run, or from a source you
+should not trust.</p>
+
+<p>It works at one place only, the <strong>tool → context boundary</strong>:
+after an agent's tool returns a list of records and before any of them enters
+the model's context window. Because the shaping is ordinary versioned code,
+you can test it, diff it and audit it. An instruction such as "keep only the
+relevant parts" gives you none of those.</p>
+
+<h2>Where it is a strong fit</h2>
+
+<h3>1. A tool that returns big, verbose records</h3>
+<p><strong>Situation.</strong> A code-search tool returns dozens of hits. Each
+carries a full path, metadata, a long snippet and a score. The agent needs the
+path, the line and a short snippet.</p>
+<p><strong>What contexel does.</strong> It keeps the fields you name, drops
+repeats and cuts to a budget, the same way on every call.</p>
+<pre><code>@shaped([
+    stage(select, fields=["path", "line", "snippet"]),
+    stage(dedupe, key=["path", "line"]),
+    stage(trim_to_budget, max_tokens=2000),
+])
+def search_code(query: str) -> list[dict]:
+    return repo.search(query)     # raw and heavy: shaped identically, every call</code></pre>
+<p><strong>Why it works.</strong> The model never sees the raw output. Without
+this, the model often writes the cutting code itself, run by run. One run keeps
+<code>title</code> and the next keeps <code>name</code>; one run clips at 200
+characters and the next at 500. The pipeline is a
+<a href="contract.html">context contract</a> that does not vary.</p>
+
+<h3>2. A hard token budget</h3>
+<p><strong>Situation.</strong> You have about 1,500 tokens for retrieved
+context and the tools produce many times that.</p>
+<p><strong>Why it works.</strong> <a href="stages.html#trim_to_budget">trim_to_budget</a>
+keeps a prefix of the ranked records and stops before the next one would cross
+the budget, so the output does not exceed it. A record's cost is the token
+count of its serialized text, so a budget is priced in the encoding that really
+enters context (<code>set_serializer</code> covers non-JSON formats).</p>
+<p>The <a href="benchmarks.html">benchmark</a> shows why this matters. Under the
+same 1,500-token budget, toolz and llama-index-core kept the record the agent
+needed, but only by emitting 91.62&times; and 129.21&times; the budget.</p>
+<div class="note">
+<p><strong>Know the counter.</strong> The default token counter is a
+dependency-free estimate. On JSON-heavy records it counted 28.6% fewer tokens
+than tiktoken. When a limit is hard, install <code>contexel[accurate]</code> and
+call <code>use_tiktoken()</code>, or plug in your provider's own counter with
+<code>set_tokenizer</code>.</p>
+</div>
+
+<h3>3. Search results full of near-duplicates</h3>
+<p><strong>Situation.</strong> A web, issue or document search returns the
+same page under several URLs, or the same chunk more than once.</p>
+<p><strong>What contexel does.</strong>
+<a href="stages.html#dedupe">dedupe</a> removes repeats by a key you choose.
+<a href="stages.html#rescore">rescore</a> then scores each record against the
+query with a BM25-style lexical scorer, using the batch's own text, so ranking
+does not depend on the search tool's score.</p>
+<p><strong>Why it works.</strong> Duplicates spend budget and bias the model
+toward whatever is repeated. Removing them leaves room for distinct evidence.</p>
+<p><strong>Limit.</strong> The scoring is lexical: it matches words, not
+meaning. A record that is relevant but uses different words can rank low.</p>
+
+<h3>4. Logs, long text and web pages</h3>
+<p><strong>Situation.</strong> A long log, with the same INFO lines repeating,
+goes to an agent that is debugging a timeout.</p>
+<p><strong>What contexel does.</strong> <a href="stages.html#split">split</a>
+cuts the text into chunk records, <code>dedupe</code> and <code>rescore</code>
+keep the lines that matter, and <a href="stages.html#join">join</a> turns the
+survivors back into text. Each chunk keeps its offset into the original, so the
+agent, or a person, can find the surrounding context.</p>
+<pre><code>pipe = pipeline([
+    stage(split, by="lines"),
+    stage(dedupe, key="text"),
+    stage(rescore, query="retry timeout", fields=["text"]),
+    stage(rank, by="score"),
+    stage(trim_to_budget, max_tokens=60),
+])
+best = pipe(as_records(log))</code></pre>
+
+<h3>5. Regulated, audited or reviewed work</h3>
+<p><strong>Situation.</strong> A reviewer asks why the model never saw a
+particular record.</p>
+<p><strong>What contexel does.</strong> <code>trace()</code> records what each
+stage removed, and <code>trace(id_field=...)</code> records which record ids
+each stage dropped. <code>t.audit()</code> produces a JSON governance record
+keyed by a policy fingerprint, which identifies the exact pipeline that ran.</p>
+<p><strong>Why it works.</strong> A silent shaping decision becomes a reviewable
+artifact. <a href="contract.html">The context contract</a> explains how this
+turns "the model missed it" into a precise question: did the relevant record
+reach the model at all?</p>
+<p><strong>Limit.</strong> The audit shows what the pipeline did. It does not
+show that the pipeline was the right one.</p>
+
+<h3>6. Reproducibility, testing and debugging</h3>
+<p><strong>Situation.</strong> An agent gives a bad answer and you need to know
+whether the context was the cause.</p>
+<p><strong>Why it works.</strong> The same input gives byte-identical output.
+The benchmark checks this by hashing the output across fresh interpreters with
+different <code>PYTHONHASHSEED</code> values. Stages never mutate their input.
+You can unit-test the shaping step with fixtures and diff the context between
+two versions of a policy.</p>
+
+<h3>7. Locked-down or offline environments</h3>
+<p><strong>Situation.</strong> An air-gapped system, or a dependency review that
+makes every new package expensive.</p>
+<p><strong>Why it works.</strong> The Python, TypeScript and C# ports have zero
+runtime dependencies. The library source contains no network or file-writing
+code, so the review is short. The optional tiktoken extra is the exception: it
+downloads its tokenizer files, so pre-load its cache where the network is
+blocked.</p>
+
+<h3>8. A team that works in more than one language</h3>
+<p><strong>Situation.</strong> A Python agent service, a TypeScript tool layer
+and a C# backend all shape the same data.</p>
+<p><strong>Why it works.</strong> Python is the canon. The TypeScript and C#
+ports run against the same golden vectors, and a seeded differential fuzz corpus
+generated from the canon is replayed by both. The build fails if a port
+diverges, so one policy gives one result in all three languages.</p>
+
+<h3>9. Mixed-trust content</h3>
+<p><strong>Situation.</strong> Search results mix your own documents with
+third-party pages.</p>
+<p><strong>What contexel does.</strong>
+<a href="stages.html#allowlist">allowlist</a> is a provenance gate: it keeps
+only records from approved sources and fails closed, so a record with a missing
+field is dropped. <a href="stages.html#quarantine">quarantine</a> is a
+tripwire for literal injection markers, such as "ignore previous
+instructions", and can drop or flag the record.</p>
+<div class="note">
+<p><strong>Not a security boundary.</strong> A paraphrased attack passes
+<code>quarantine</code>. Treat <code>allowlist</code>, which controls where
+content comes from, as the stronger control, and <code>quarantine</code> as a
+cheap alarm on top of it.</p>
+</div>
+
+<h2>The profile of a strong fit</h2>
+<p>contexel fits best when most of these are true:</p>
+<div class="scroll">
+<table>
+<tr><th>Question</th><th>A strong fit if&hellip;</th></tr>
+<tr><td>Does a tool return many records?</td><td>Yes: dozens or more, with extra fields or repeats.</td></tr>
+<tr><td>Is context size or cost limited?</td><td>Yes: there is a token budget.</td></tr>
+<tr><td>Do you need the same result each time?</td><td>Yes: for tests, debugging or audit.</td></tr>
+<tr><td>Will someone ask why a record was not shown?</td><td>Yes: compliance, review or incident analysis.</td></tr>
+<tr><td>Is the dependency footprint constrained?</td><td>Yes.</td></tr>
+<tr><td>Is more than one language involved?</td><td>Yes.</td></tr>
+</table>
+</div>
+
+<h2>Where it does not fit</h2>
+<div class="cards">
+  <div class="card"><span class="k">Small outputs</span>
+    <h3>A few short records</h3>
+    <p>If a tool returns three short records, a few lines of your own code are
+    enough.</p></div>
+  <div class="card"><span class="k">Meaning</span>
+    <h3>Semantic retrieval</h3>
+    <p>contexel has no embeddings and makes no model calls. Use a vector store
+    or reranker to find records by meaning; contexel can still shape what they
+    return.</p></div>
+  <div class="card"><span class="k">Security</span>
+    <h3>A defense against attackers</h3>
+    <p>Use real controls: provenance, sandboxing and permissions. The stages
+    here are a gate and a tripwire, not a boundary.</p></div>
+  <div class="card"><span class="k">Compression</span>
+    <h3>Summarizing</h3>
+    <p>contexel selects, scores and cuts. It does not paraphrase or compress
+    meaning.</p></div>
+</div>
+
+<h2>Read this before you depend on it</h2>
+<div class="note">
+<p><strong>It pins the shaping, not the inputs.</strong> If retrieval is
+nondeterministic, or the repo changed between runs, contexel shapes what it is
+handed; it cannot make different inputs identical.</p>
+<p><strong>It is pre-1.0.</strong> The project is in Alpha and has one
+maintainer, with no independent audit yet, so pin a version and read the
+<a href="https://github.com/maheshvaikri-code/contexel/blob/main/CHANGELOG.md">changelog</a>
+before you upgrade.</p>
+<p><strong>The benchmarks are the owner's.</strong> The author wrote the task
+and chose how each competitor is wired, and competitor rows are best effort.
+They show what contexel does on this task, not that it beats every
+alternative on every task. See
+<a href="benchmarks.html">how to read them</a>.</p>
+</div>
+
+<p>Ready to try it? Start with <a href="getting-started.html">Getting
+started</a>, or read the <a href="stages.html">stage reference</a>.</p>
+
+</main>
+</div>
+
+<footer>
+  contexel · MIT license ·
+  <a href="https://github.com/maheshvaikri-code/contexel">GitHub</a> ·
+  <a href="https://github.com/maheshvaikri-code/contexel/blob/main/CHANGELOG.md">Changelog</a>
+</footer>
+
+</body>
+</html>

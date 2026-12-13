@@ -279,6 +279,9 @@ the query); they now equal Python's and TypeScript's. (7, 12, Compatibility)
 ### Changed — site (documentation only)
 - The home page and the benchmarks page now name the six operations behind the "Native ops" column (6/6 for
   contexel): select, dedupe, rescore, truncate, rank and trim, each linked to its entry in the stage reference.
+- New page, `site/use-cases.html`, linked from the sidebar of every page: nine situations where contexel is effective (large
+  verbose records, token budgets, near-duplicates, logs and text, audit, reproducibility, offline use, multi-language teams,
+  mixed-trust content), the profile of a strong fit, where it does not fit, and the limits to read before depending on it.
 
 ### Changed — benchmark claims (documentation only)
 - "sub-20 ms import" (PyPI README, home page) is now "about 20 ms": contexel's
